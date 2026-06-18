@@ -1,0 +1,28 @@
+name: tests
+
+# The deterministic engines (reallocation + multi-domain synthesizer) are the
+# heart of the platform, and they run fully offline — so they're cheap to gate
+# on. These are the same invariants an AIP Logic-function port must reproduce
+# (see foundry/aip/*.md).
+
+on:
+  push:
+    branches: [main, aip-revamp]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install backend deps
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi "httpx>=0.28.1,<1.0.0" "pandas>=2.2.3" "numpy>=2.2.1,<2.5" python-dotenv pytest
+      - name: Run engine tests
+        working-directory: backend
+        run: python -m pytest -q

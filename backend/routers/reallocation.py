@@ -1,0 +1,56 @@
+# backend/routers/reallocation.py
+"""Reallocation Decision Center endpoints.
+
+Local equivalents of the ontology Actions defined in
+foundry/ontology/ontology.yml (propose-reallocation, decide-reallocation).
+"""
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from services import foundry_sync, reallocation
+
+router = APIRouter(tags=["reallocation"])
+
+
+class DecisionRequest(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+    note: str | None = None
+    reviewer: str | None = None
+
+
+@router.get("/reallocation/proposals")
+async def list_proposals(year: int | None = None):
+    try:
+        return reallocation.get_or_generate(year=year)
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=503,
+            detail="crisis_hrp_funding.csv not found — run databricks/build_crisis_hrp_funding.py first",
+        )
+
+
+@router.post("/reallocation/regenerate")
+async def regenerate(year: int | None = None):
+    return reallocation.get_or_generate(year=year, force=True)
+
+
+@router.post("/reallocation/proposals/{proposal_id}/decision")
+async def decide(proposal_id: str, body: DecisionRequest):
+    try:
+        return reallocation.decide(proposal_id, body.decision, body.note, body.reviewer)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Unknown proposal {proposal_id}")
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.get("/reallocation/audit")
+async def audit():
+    return reallocation.audit_log()
+
+
+@router.get("/foundry/status")
+async def foundry_status():
+    """Live Foundry link status for the console chrome and ledger panel."""
+    return foundry_sync.status()

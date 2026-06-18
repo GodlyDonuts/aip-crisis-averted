@@ -1,0 +1,246 @@
+# Crisis Topography — Foundry Ontology specification
+#
+# Source of truth for the object model. Recreate in Ontology Manager on your
+# AIP enrollment (object types and actions are created through the UI; this
+# file pins the exact names, types, and semantics so the OSDK, the AIP agent
+# tools, and the local backend mirror in backend/services/ontology.py all
+# agree).
+#
+# Backing datasets are produced by foundry/datasets/build_ontology_datasets.py
+# (upload directly) or by the in-platform pipeline in
+# foundry/transforms/ontology_datasets.py.
+
+objectTypes:
+
+  Crisis:
+    description: >
+      A humanitarian crisis in a given year (latest monthly ACAPS snapshot).
+      Severity is the INFORM Severity Index (0-5). funding/requirements are
+      the sums over linked plan allocations; overlooked means no funded
+      response plan covered this crisis that year.
+    backingDataset: crisis_snapshots
+    primaryKey: crisis_key            # "{crisis_id}-{year}"
+    titleProperty: crisis_name
+    properties:
+      crisis_key:        { type: string }
+      crisis_id:         { type: string }
+      crisis_name:       { type: string }
+      iso3:              { type: string }
+      country:           { type: string }
+      year:              { type: integer }
+      snapshot_month:    { type: integer }
+      severity:          { type: double }   # INFORM Severity Index, 0-5
+      total_affected:    { type: double }   # affected_pop_pct x population
+      funding_usd:       { type: double }
+      requirements_usd:  { type: double }
+      coverage:          { type: double }   # funding/requirements, capped at 1
+      overlooked:        { type: boolean }
+      attention_views:   { type: double }   # country-year Wikipedia pageviews (public-attention proxy)
+
+  ResponsePlanAllocation:
+    description: >
+      The country slice of a Humanitarian Response Plan in a given year —
+      the unit at which funding can actually be reallocated. A regional HRP
+      yields one allocation per covered country.
+    backingDataset: plan_allocations
+    primaryKey: plan_key              # "{hrp_code}-{iso3}-{year}"
+    titleProperty: hrp_name
+    properties:
+      plan_key:          { type: string }
+      hrp_code:          { type: string }
+      hrp_name:          { type: string }
+      hrp_type:          { type: string }
+      iso3:              { type: string }
+      country:           { type: string }
+      year:              { type: integer }
+      requirements_usd:  { type: double }
+      funding_usd:       { type: double }
+      percent_funding:   { type: double }   # 0-100
+
+  ReallocationProposal:
+    description: >
+      A funding transfer proposed by the reallocation Logic function
+      (foundry/aip/logic_functions.md). Created exclusively by the
+      propose-reallocations action; resolved exclusively by the
+      decide-reallocation action. Never edited directly.
+    backingDataset: reallocation_proposals   # action-backed, starts empty
+    primaryKey: proposal_id           # "RP-{year}-{hash8}"
+    titleProperty: proposal_id
+    properties:
+      proposal_id:       { type: string }
+      status:            { type: string }    # pending | approved | rejected
+      amount_usd:        { type: double }
+      donor_plan_key:    { type: string }
+      recipient_crisis_key: { type: string }
+      rationale:         { type: string }
+      factors:           { type: string }    # JSON array
+      equity_delta:      { type: double }
+      created_at:        { type: timestamp }
+      decided_at:        { type: timestamp }
+      decided_by:        { type: string }
+      decision_note:     { type: string }
+
+  # ─── Geospatial intelligence domain (fused with the humanitarian ontology
+  #     by the synthesizer Logic function — see foundry/aip/logic_functions.md) ───
+
+  MaritimeChokepoint:
+    description: >
+      A strategic maritime strait. The synthesizer scores each one live by
+      fusing its standing geopolitics with the instability of its littoral
+      states (max linked crisis severity + active conflict intensity), and
+      computes the annual cargo value-at-risk from the lanes that depend on it.
+    backingDataset: maritime_chokepoints
+    primaryKey: chokepoint_id
+    titleProperty: name
+    properties:
+      chokepoint_id:     { type: string }
+      name:              { type: string }
+      lat:               { type: double }
+      lng:               { type: double }
+      oil_transit_mbd:   { type: double }    # million barrels/day transiting
+      trade_share:       { type: double }    # share of global seaborne trade, 0-1
+      baseline_risk:     { type: double }    # standing geopolitical risk, 0-1
+      littoral_iso3:     { type: string }    # JSON array of bordering states
+      reroute:           { type: string }    # primary alternative routing
+      note:              { type: string }
+
+  ShippingLane:
+    description: >
+      A primary global shipping lane carrying one commodity class through an
+      ordered set of chokepoints. Disruption analysis cascades a chokepoint
+      closure across the lanes that transit it.
+    backingDataset: shipping_lanes
+    primaryKey: lane_id
+    titleProperty: name
+    properties:
+      lane_id:           { type: string }
+      name:              { type: string }
+      commodity:         { type: string }    # containers | crude oil | grain
+      annual_value_usd:  { type: double }
+      chokepoint_ids:    { type: string }    # JSON array, in transit order
+      waypoints:         { type: string }    # JSON array of {lat,lng}
+
+  ArmedConflict:
+    description: >
+      An active armed conflict (2022-2026 baseline). Contributes the conflict
+      axis of the Composite Threat Index and the littoral-instability term in
+      chokepoint risk.
+    backingDataset: armed_conflicts
+    primaryKey: conflict_id
+    titleProperty: name
+    properties:
+      conflict_id:       { type: string }
+      name:              { type: string }
+      iso3:              { type: string }
+      lat:               { type: double }
+      lng:               { type: double }
+      intensity:         { type: double }    # standing intensity, 0-1
+      kind:              { type: string }    # interstate | civil | insurgency | gang
+      since:             { type: integer }
+      note:              { type: string }
+
+  ThreatAssessment:
+    description: >
+      The fused Composite Threat Index for a country-year — produced by the
+      assess-threats action running the synthesizer Logic function. Each of
+      the five signals is an orthogonal 0-1 axis; cti is their weighted blend.
+      Deterministic given the ontology; the LLM only narrates the headline.
+    backingDataset: threat_assessments    # action-backed
+    primaryKey: assessment_key            # "{iso3}-{year}"
+    titleProperty: country
+    properties:
+      assessment_key:        { type: string }
+      iso3:                  { type: string }
+      country:               { type: string }
+      year:                  { type: integer }
+      cti:                   { type: double }   # Composite Threat Index, 0-1
+      band:                  { type: string }   # CRITICAL | SEVERE | ELEVATED | GUARDED
+      sig_severity:          { type: double }
+      sig_funding_deficit:   { type: double }
+      sig_attention_deficit: { type: double }
+      sig_conflict:          { type: double }
+      sig_maritime:          { type: double }
+      headline:              { type: string }
+      generated_at:          { type: timestamp }
+
+linkTypes:
+
+  crisis-covered-by-plan:
+    description: Which plan allocations funded which crises (many-to-many).
+    from: Crisis
+    to: ResponsePlanAllocation
+    cardinality: MANY_TO_MANY
+    backingDataset: crisis_plan_links      # link_key, crisis_key, plan_key
+
+  proposal-donor:
+    from: ReallocationProposal
+    to: ResponsePlanAllocation
+    cardinality: MANY_TO_ONE
+    joinOn: donor_plan_key -> plan_key
+
+  proposal-recipient:
+    from: ReallocationProposal
+    to: Crisis
+    cardinality: MANY_TO_ONE
+    joinOn: recipient_crisis_key -> crisis_key
+
+  lane-transits-chokepoint:
+    description: Which chokepoints each shipping lane depends on (in order).
+    from: ShippingLane
+    to: MaritimeChokepoint
+    cardinality: MANY_TO_MANY
+    backingDataset: lane_chokepoint_links   # link_key, lane_id, chokepoint_id
+
+  conflict-in-country:
+    description: >
+      Conflicts joined to crises by country code — the join that lets the
+      synthesizer fuse the conflict axis onto a country's crises.
+    from: ArmedConflict
+    to: Crisis
+    cardinality: MANY_TO_MANY
+    joinOn: iso3 -> iso3
+
+actionTypes:
+
+  assess-threats:
+    description: >
+      Runs the synthesizer Logic function (compositeThreatIndex) for a year
+      and materializes one ThreatAssessment per country, fusing the
+      humanitarian ontology with the maritime + conflict objects. Deterministic
+      given the data; the LLM only writes the headline.
+    parameters:
+      year: { type: integer, required: true }
+    rules:
+      - createObject: ThreatAssessment      # one per country with crises
+    submissionCriteria:
+      - cti must equal the weighted blend of the five 0-1 signals
+        (weights pinned in logic_functions.md)
+
+
+  propose-reallocations:
+    description: >
+      Runs the reallocation Logic function for a year and creates pending
+      ReallocationProposal objects. Deterministic given the dataset — the
+      LLM narrates, it never picks the numbers.
+    parameters:
+      year: { type: integer, required: true }
+    rules:
+      - createObject: ReallocationProposal   # one per candidate transfer
+    submissionCriteria:
+      - proposals must be utility-positive under the sqrt-coverage equity
+        model (enforced by the Logic function, see logic_functions.md)
+
+  decide-reallocation:
+    description: >
+      Human-in-the-loop resolution of a pending proposal. This is the only
+      way a proposal changes status; Foundry's action log is the audit
+      trail (mirrored locally by backend/data/reallocation_state.json).
+    parameters:
+      proposal:  { type: objectReference, objectType: ReallocationProposal }
+      decision:  { type: string, allowedValues: [approve, reject] }
+      note:      { type: string, required: false }
+    rules:
+      - modifyObject: ReallocationProposal
+        sets: { status: $decision, decided_at: $now, decided_by: $user, decision_note: $note }
+    submissionCriteria:
+      - proposal.status == "pending"   # decided proposals are immutable

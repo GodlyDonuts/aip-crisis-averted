@@ -1,0 +1,24 @@
+# Environment
+.env
+backend/.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+.next/
+
+# OS
+.DS_Store
+
+# Runtime state (reallocation decisions/audit log)
+backend/data/
+
+# Foundry generated datasets
+foundry/datasets/out/
+
+# Foundry credentials (never commit)
+.env.foundry
