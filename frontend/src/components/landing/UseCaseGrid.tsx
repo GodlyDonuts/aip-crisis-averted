@@ -10,7 +10,7 @@ const useCases = [
         tab: 'FUNDING GAP',
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" /><circle cx="12" cy="10" r="3" /></svg>,
         title: 'Funding Gap Heatmap',
-        desc: 'Using all other humanitarian indicators, identify which crises receive disproportionately low funding relative to their severity score.',
+        desc: 'Across the Crisis ontology, the engine surfaces which countries receive disproportionately low funding relative to their severity score — the gap the agent reallocates against.',
         visual: (
             <div className="space-y-4">
                 <p className="label-caps mb-4">Per-capita funding by severity tier</p>
@@ -43,36 +43,36 @@ const useCases = [
         ),
     },
     {
-        id: 'anomaly',
-        tab: 'ANOMALY DETECTION',
+        id: 'threat-fusion',
+        tab: 'THREAT FUSION',
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" /><line x1="12" y1="2" x2="12" y2="4" /><line x1="12" y1="20" x2="12" y2="22" /><line x1="2" y1="12" x2="4" y2="12" /><line x1="20" y1="12" x2="22" y2="12" /></svg>,
-        title: 'ML Anomaly Detection',
-        desc: 'Automated isolation-forest models flag projects and countries whose funding-to-need ratio deviates significantly from global baselines.',
+        title: 'Composite Threat Index',
+        desc: 'A deterministic engine fuses five signals — crisis severity, armed conflict, funding gap, displacement, and trade exposure — into one auditable score per country. No black box; every number is recomputed, not guessed.',
         visual: (
             <div className="space-y-3">
-                <p className="label-caps mb-4">Anomaly scan output</p>
+                <p className="label-caps mb-4">Engine output — composite_threat.py</p>
                 <div className="font-mono text-[12px] leading-[1.8] bg-[#1a1520] text-[#9e9590] rounded-xl p-5">
-                    <p className="text-[#6e6560]"># Isolation Forest — anomaly_scores.py</p>
-                    <p><span className="text-[#2dd4a8]">import</span> <span className="text-[#ede8e0]">sklearn.ensemble</span> <span className="text-[#2dd4a8]">as</span> <span className="text-[#ede8e0]">IsolationForest</span></p>
-                    <p className="mt-2"><span className="text-[#ede8e0]">model = IsolationForest(contamination=</span><span className="text-[#9b6dff]">0.1</span><span className="text-[#ede8e0]">)</span></p>
-                    <p><span className="text-[#ede8e0]">scores = model.fit_predict(funding_matrix)</span></p>
+                    <p className="text-[#6e6560]"># Deterministic CTI — 5-signal fusion</p>
+                    <p><span className="text-[#2dd4a8]">from</span> <span className="text-[#ede8e0]">engine</span> <span className="text-[#2dd4a8]">import</span> <span className="text-[#ede8e0]">composite_threat_index</span></p>
+                    <p className="mt-2"><span className="text-[#ede8e0]">cti = composite_threat_index(year=</span><span className="text-[#9b6dff]">2026</span><span className="text-[#ede8e0]">)</span></p>
+                    <p><span className="text-[#ede8e0]">signals = [crisis, conflict, funding, displacement, trade]</span></p>
                     <p className="mt-2 text-[#6e6560]"># Results:</p>
-                    <p><span className="text-[#ede8e0]">anomalies_detected: </span><span className="text-[#c0392b]">23</span><span className="text-[#ede8e0]"> / 194 countries</span></p>
-                    <p><span className="text-[#ede8e0]">mean_mismatch_score: </span><span className="text-[#2dd4a8]">0.73</span></p>
-                    <p><span className="text-[#ede8e0]">worst_outlier: Sudan (σ = </span><span className="text-[#9b6dff]">4.2</span><span className="text-[#ede8e0]">)</span></p>
+                    <p><span className="text-[#ede8e0]">countries_scored: </span><span className="text-[#c0392b]">63</span><span className="text-[#ede8e0]"> · deterministic</span></p>
+                    <p><span className="text-[#ede8e0]">top_band: </span><span className="text-[#2dd4a8]">CRITICAL</span></p>
+                    <p><span className="text-[#ede8e0]">worst_country: Yemen (cti = </span><span className="text-[#9b6dff]">0.74</span><span className="text-[#ede8e0]">)</span></p>
                 </div>
             </div>
         ),
     },
     {
-        id: 'voice',
-        tab: 'VOICE AI',
+        id: 'agent',
+        tab: 'AIP AGENT',
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2a3 3 0 00-3 3v7a3 3 0 006 0V5a3 3 0 00-3-3z" /><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" /></svg>,
-        title: 'Voice-Navigable Intelligence',
-        desc: 'Ask questions about any crisis in natural language. The ElevenLabs-powered voice agent interprets your query, fetches real-time data, and narrates the response.',
+        title: 'Agent-Driven Analysis',
+        desc: 'The AIP Agent reasons over the typed ontology and calls deterministic Logic functions to answer in plain language. It proposes a reallocation — but only a human can approve the Action.',
         visual: (
             <div className="space-y-4">
-                <p className="label-caps mb-4">Conversation</p>
+                <p className="label-caps mb-4">Agent reasoning</p>
                 <div className="space-y-3">
                     <div
                         className="rounded-xl px-4 py-3 transition-all duration-[600ms]"
@@ -81,7 +81,7 @@ const useCases = [
                             border: '1px solid color-mix(in srgb, var(--phase-accent) 20%, transparent)',
                         }}
                     >
-                        <p className="text-[13px] phase-accent">&ldquo;Which country has the worst funding mismatch right now?&rdquo;</p>
+                        <p className="text-[13px] phase-accent">&ldquo;Where is funding most misaligned with severity right now?&rdquo;</p>
                     </div>
                     <div
                         className="rounded-xl px-4 py-3 transition-all duration-[600ms]"
@@ -91,7 +91,7 @@ const useCases = [
                         }}
                     >
                         <p className="text-[13px] leading-relaxed phase-text-secondary">
-                            Sudan currently has the highest mismatch score at <span className="font-medium phase-text">0.87</span>. With 24.8 million people affected but only $33.87 per capita in funding, the gap is 5.5× larger than the global median.
+                            Calling <span className="font-mono font-medium phase-text">rank_funding_gap()</span> over the Crisis ontology — Sudan and Yemen carry the widest gap between severity and allocation across the 63 tracked countries.
                         </p>
                     </div>
                     <div
@@ -101,7 +101,7 @@ const useCases = [
                             border: '1px solid color-mix(in srgb, var(--phase-accent) 20%, transparent)',
                         }}
                     >
-                        <p className="text-[13px] phase-accent">&ldquo;Compare that to Ukraine&rdquo;</p>
+                        <p className="text-[13px] phase-accent">&ldquo;Propose a reallocation&rdquo;</p>
                     </div>
                     <div
                         className="rounded-xl px-4 py-3 transition-all duration-[600ms]"
@@ -111,7 +111,7 @@ const useCases = [
                         }}
                     >
                         <p className="text-[13px] leading-relaxed phase-text-secondary">
-                            Ukraine receives <span className="font-medium phase-text">$198.50</span> per capita — 5.9× more than Sudan, despite a lower severity classification.
+                            Drafted <span className="font-mono font-medium phase-text">decide-reallocation</span> Action — lifts the equity score <span className="font-medium phase-text">0.76 → 0.81</span>. Awaiting human approval before any change is committed.
                         </p>
                     </div>
                 </div>
@@ -122,8 +122,8 @@ const useCases = [
         id: 'compare',
         tab: 'COMPARISON',
         icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></svg>,
-        title: 'Country Benchmarking',
-        desc: 'Side-by-side analysis of crisis indicators, funding levels, and intervention effectiveness across countries and years.',
+        title: 'Entity Resolution',
+        desc: 'Resolve any two ontology entities side by side — crisis severity, funding levels, and mismatch — linked across countries and years for an auditable comparison.',
         visual: (
             <div>
                 <p className="label-caps mb-5">Sudan vs Ukraine — 2024</p>
@@ -229,7 +229,7 @@ export default function UseCaseGrid() {
                     transition={{ duration: 0.6, delay: 0.1 }}
                     className="heading-large text-center mb-24"
                 >
-                    Intelligence in every data point.
+                    One ontology. Every decision governed.
                 </motion.h2>
 
                 {/* 2-column layout */}

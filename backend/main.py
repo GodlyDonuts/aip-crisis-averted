@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 # Load .env from backend/ when running from project root
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-from routers import ask, benchmark, genie, globe, report, predictive, reallocation, intel
+from routers import ask, benchmark, genie, globe, report, predictive, reallocation, intel, agent
 from services.cache import warm_cache
 from services.kafka_processor import kafka_processor
 from services.ontology import get_store
@@ -62,4 +62,5 @@ app.include_router(genie.router, prefix="/api")
 app.include_router(predictive.router, prefix="/api")
 app.include_router(reallocation.router, prefix="/api")
 app.include_router(intel.router, prefix="/api")
+app.include_router(agent.router, prefix="/api")
 app.include_router(report.router)

@@ -7,7 +7,6 @@ import {
     AreaChart, Area, Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis
 } from "recharts";
 import { getGlobeCrises, type GlobeCountry } from "@/lib/api";
-import ActianBenchmark from "./ActianBenchmark";
 import { MetricCard } from "./Dashboard/MetricCard";
 import { DataRow } from "./Dashboard/DataRow";
 import { ChartShell } from "./Dashboard/ChartShell";
@@ -254,16 +253,6 @@ export default function DatabricksDashboard({
                     </ResponsiveContainer>
                 </ChartShell>
 
-            </div>
-
-            {/* Actian Section */}
-            <div className="pt-panel">
-                <div className="pt-panel-header">
-                    <span>Infrastructure Performance Benchmark</span>
-                </div>
-                <div className="p-6 max-w-3xl">
-                    <ActianBenchmark />
-                </div>
             </div>
 
         </div>

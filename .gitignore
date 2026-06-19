@@ -22,3 +22,6 @@ foundry/datasets/out/
 
 # Foundry credentials (never commit)
 .env.foundry
+
+# Private demo scripts (never commit)
+*_PRIVATE.md

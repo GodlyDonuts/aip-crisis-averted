@@ -1228,7 +1228,7 @@ export default function GlobeView() {
           style={{ background: "color-mix(in srgb, var(--pt-surface) 92%, transparent)", borderColor: "rgba(76,144,240,0.45)" }}
         >
           <div className="w-3.5 h-3.5 rounded-full border-2 border-[var(--pt-blue-bright)] border-t-transparent animate-spin"></div>
-          GEMINI INTELLIGENCE: ANALYZING ACTIAN VECTOR ANOMALIES...
+          COMPUTING PREDICTIVE RISK OVER ONTOLOGY OBJECTS...
         </div>
       )}
 

@@ -804,3 +804,88 @@ export async function getGlobalBrief(year?: number): Promise<GlobalBrief> {
   const q = year != null ? `?year=${year}` : "";
   return apiFetch(`/api/intel/global-brief${q}`);
 }
+
+
+// ═══════════════════════════════════════════════════════════════════
+//  AIP AGENT — "Pablo": reasons over the ontology, proposes governed actions
+// ═══════════════════════════════════════════════════════════════════
+
+export type ToolKind = "object_query" | "logic_function" | "action";
+
+export interface AgentTool {
+  name: string;
+  kind: ToolKind;
+  object_type: string | null;
+  signature: string;
+  purpose: string;
+}
+
+export interface AgentConfig {
+  name: string;
+  system_prompt: string;
+  llm_available: boolean;
+  tools: AgentTool[];
+  suggestions: string[];
+}
+
+export async function getAgentConfig(): Promise<AgentConfig> {
+  return apiFetch("/api/agent/config");
+}
+
+/** A touched ontology object, rendered as a typed chip in the trace. */
+export interface AgentObject {
+  id: string;
+  label: string;
+  [key: string]: unknown;
+}
+
+export interface AgentStep {
+  tool: string;
+  kind: ToolKind;
+  object_type: string | null;
+  signature: string;
+  input: Record<string, unknown>;
+  summary: string;
+  object_count: number;
+  objects: AgentObject[];
+  metrics?: Record<string, unknown> | null;
+}
+
+export interface AgentProposedAction {
+  type: string;
+  requires_approval: boolean;
+  proposal_id: string;
+  donor: string;
+  donor_country: string;
+  recipient: string;
+  recipient_country: string;
+  amount_usd: number;
+  rationale: string;
+  equity_before: number | null;
+  equity_after: number | null;
+  href: string;
+}
+
+export interface AgentResponse {
+  query: string;
+  year: number;
+  agent: string;
+  intent: string;
+  narrated: boolean;
+  plan: string[];
+  steps: AgentStep[];
+  answer: string;
+  links: { label: string; href: string }[];
+  proposed_action: AgentProposedAction | null;
+  grounding: { objects_touched: number; tools_called: number };
+}
+
+export async function runAgentQuery(
+  query: string,
+  year?: number
+): Promise<AgentResponse> {
+  return apiFetch("/api/agent/query", {
+    method: "POST",
+    body: JSON.stringify(year != null ? { query, year } : { query }),
+  });
+}

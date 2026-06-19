@@ -189,9 +189,10 @@ export default function OperationsPage() {
                                 Decision Center
                             </h1>
                             <p className="text-[12px] text-[var(--pt-text-dim)] mt-1 max-w-2xl">
-                                Funding-equity engine proposals, applied as ontology actions
-                                with a human in the loop. The engine selects every number
-                                deterministically — analysts hold sole approval authority.
+                                Reallocations the agent staged, applied as governed ontology
+                                actions with a human in the loop. The deterministic engine
+                                selects every number — the agent proposes, and analysts hold
+                                sole approval authority.
                             </p>
                         </div>
                         <div className="flex items-center gap-3">

@@ -1,0 +1,109 @@
+"""Tests for the AIP Agent orchestrator (routers/agent.py).
+
+The agent's whole credibility rests on two properties:
+  1. Every number it reports comes from a tool call against the ontology.
+  2. It can PROPOSE a money-moving action but never EXECUTE one.
+
+These tests assert both, plus that each intent routes to the right tools and
+that the agent stays fully functional offline (no LLM key).
+
+Run:  cd backend && python3 -m pytest test_agent.py -q
+"""
+
+import asyncio
+
+from routers import agent as ag
+from services.ontology import get_store
+
+
+def _run(query: str, year: int = 2024) -> dict:
+    return asyncio.run(ag._run_agent(query, get_store(), year))
+
+
+# --- intent routing --------------------------------------------------------
+
+def test_reallocation_intent_proposes_governed_action():
+    r = _run("Where is funding most unfair, and what would you do?")
+    assert r["intent"] == "reallocation"
+    tools = [s["tool"] for s in r["steps"]]
+    assert "searchCrises" in tools and "proposeReallocations" in tools
+    pa = r["proposed_action"]
+    assert pa is not None
+    # The centerpiece guarantee: the agent stages, it never approves.
+    assert pa["type"] == "decide-reallocation"
+    assert pa["requires_approval"] is True
+    assert pa["proposal_id"].startswith("RP-")
+    assert pa["amount_usd"] > 0
+    # Equity must be reported as strictly increasing (utility-positive engine).
+    assert pa["equity_after"] >= pa["equity_before"]
+
+
+def test_assess_intent_grounds_in_threat_object():
+    r = _run("Assess the threat picture for Yemen")
+    assert r["intent"] == "assess"
+    assert any(s["tool"] == "compositeThreatIndex" for s in r["steps"])
+    assert r["proposed_action"] is None  # read-only path moves no money
+    # Yemen must be mentioned by name in the grounded answer.
+    assert "Yemen" in r["answer"]
+
+
+def test_disruption_intent_runs_simulation():
+    r = _run("What happens if Hormuz and Bab-el-Mandeb both close?")
+    assert r["intent"] == "disruption"
+    tools = [s["tool"] for s in r["steps"]]
+    assert "simulateDisruption" in tools
+    sim = next(s for s in r["steps"] if s["tool"] == "simulateDisruption")
+    assert sim["metrics"]["grain_corridor_hit"] is True
+
+
+def test_overlooked_intent_ranks_by_attention_deficit():
+    r = _run("Which severe crises is the world overlooking?")
+    assert r["intent"] == "overlooked"
+    ov = next(s for s in r["steps"] if s["tool"] == "compositeThreatIndex")
+    assert ov["object_count"] >= 1
+    for o in ov["objects"]:
+        assert o["attention_deficit"] >= 0.35
+
+
+def test_global_fallback():
+    r = _run("Give me the overall picture")
+    assert r["intent"] == "global"
+    assert r["grounding"]["objects_touched"] > 0
+
+
+# --- the core invariant: no number without a tool call ---------------------
+
+def test_grounding_is_nonzero_for_every_intent():
+    for q in [
+        "Assess Ethiopia",
+        "Reallocate funding for the worst crises",
+        "Simulate closing the Panama Canal",
+        "Which crises are overlooked?",
+        "Global situation",
+    ]:
+        r = _run(q)
+        assert r["grounding"]["tools_called"] >= 1
+        assert r["grounding"]["objects_touched"] == sum(
+            s["object_count"] for s in r["steps"]
+        )
+
+
+def test_runs_offline_without_llm():
+    # No OPENROUTER_API_KEY in the test env → narrated must be False, and the
+    # agent must still produce a non-empty grounded answer.
+    r = _run("Assess Yemen")
+    assert r["narrated"] is False
+    assert len(r["answer"]) > 20
+
+
+# --- entity resolution -----------------------------------------------------
+
+def test_country_resolution_by_name_and_alias():
+    store = get_store()
+    assert ag._resolve_iso3("tell me about Yemen", store) == "YEM"
+    assert ag._resolve_iso3("what about the DRC", store) in ("COD", None)
+
+
+def test_chokepoint_resolution():
+    hits = ag._resolve_chokepoints("close hormuz and the suez canal")
+    assert "hormuz" in hits

@@ -6,9 +6,9 @@ import { useTheme } from './ThemeProvider';
 
 const features = [
     {
-        label: 'SEVERITY AT A GLANCE',
-        title: 'Interactive 3D Globe',
-        body: 'Choropleth-colored country polygons reveal crisis severity. Toggle heatmap overlays to see funding gap intensity. Click any country for a detailed sector-by-sector breakdown with real-time data from HPC Tools and HDX HAPI.',
+        label: 'MULTI-DOMAIN FUSION',
+        title: 'One Operating Picture',
+        body: 'Humanitarian crises, armed conflict, and global maritime trade fused onto a single globe. Choropleth severity, threat-band overlays, 11 chokepoints and 19 trade lanes — every layer linked through one typed ontology, sourced from HPC Tools and HDX HAPI.',
         visual: (
             <div className="window-frame">
                 <div className="window-dots"><span /><span /><span /></div>
@@ -33,14 +33,14 @@ const features = [
         ),
     },
     {
-        label: 'PATTERN RECOGNITION',
-        title: 'ML Anomaly Detection',
-        body: 'Isolation Forest models trained on CERF allocation history surface countries where funding-to-need ratios diverge from expected baselines. Each anomaly is auto-scored and overlaid on the globe — no manual SQL or notebook required.',
+        label: 'DETERMINISTIC ENGINE',
+        title: 'Composite Threat Index',
+        body: 'A deterministic engine — not a model that guesses — fuses five signals into one auditable score per country. Where funding falls far below severity, the country crosses into a CRITICAL band and surfaces on the globe. Every number is recomputed and traceable.',
         visual: (
             <div className="window-frame">
                 <div className="window-dots"><span /><span /><span /></div>
                 <div className="p-8 min-h-[320px] border-t transition-colors duration-[600ms]" style={{ borderColor: 'var(--phase-border)' }}>
-                    <p className="label-caps mb-6">Anomaly Scan — 194 Countries</p>
+                    <p className="label-caps mb-6">CTI Scan — 63 Countries</p>
                     <div className="relative h-[200px] border-l border-b transition-colors duration-[600ms]" style={{ borderColor: 'var(--phase-border)' }}>
                         <span className="absolute -left-16 top-1/2 -rotate-90 text-[10px] tracking-wider phase-text-muted">FUNDING</span>
                         <span className="absolute bottom-[-24px] left-1/2 -translate-x-1/2 text-[10px] tracking-wider phase-text-muted">SEVERITY</span>
@@ -78,23 +78,23 @@ const features = [
                         </svg>
                     </div>
                     <div className="flex items-center gap-6 mt-8 text-[11px] phase-text-muted">
-                        <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full opacity-40" style={{ background: 'var(--phase-text-muted)' }} /> Normal</span>
-                        <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-[#ef4444] opacity-60" /> Anomaly</span>
-                        <span className="flex items-center gap-2 phase-accent" style={{ opacity: 0.4 }}>--- Baseline</span>
+                        <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full opacity-40" style={{ background: 'var(--phase-text-muted)' }} /> In band</span>
+                        <span className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-[#ef4444] opacity-60" /> Critical</span>
+                        <span className="flex items-center gap-2 phase-accent" style={{ opacity: 0.4 }}>--- Equity line</span>
                     </div>
                 </div>
             </div>
         ),
     },
     {
-        label: 'NATURAL LANGUAGE',
-        title: 'Voice-Navigable Intelligence',
-        body: 'Hold spacebar and ask anything about humanitarian funding in natural language. The ElevenLabs-powered voice agent queries our Databricks Vector Search index, retrieves relevant context, and narrates actionable insights in real time.',
+        label: 'HUMAN-IN-THE-LOOP',
+        title: 'Governed Actions',
+        body: 'The agent reasons over the ontology, calls typed Logic functions, and drafts a reallocation — but it cannot act alone. Every decide-reallocation Action is staged for a human to approve or reject. The agent proposes; a person decides.',
         visual: (
             <div className="window-frame">
                 <div className="window-dots"><span /><span /><span /></div>
                 <div className="p-6 sm:p-8 min-h-[320px] border-t transition-colors duration-[600ms]" style={{ borderColor: 'var(--phase-border)' }}>
-                    <p className="label-caps mb-5">Voice Session</p>
+                    <p className="label-caps mb-5">Action Approval</p>
                     <div className="space-y-3">
                         <div className="flex items-start gap-3">
                             <div
@@ -110,7 +110,7 @@ const features = [
                                     border: '1px solid color-mix(in srgb, var(--phase-accent) 15%, transparent)',
                                 }}
                             >
-                                <p className="text-[13px] phase-accent">&ldquo;What are the largest disparities in sub-Saharan Africa?&rdquo;</p>
+                                <p className="text-[13px] phase-accent">Agent proposes: reallocate against the widest funding gaps</p>
                             </div>
                         </div>
                         <div className="flex items-start gap-3">
@@ -125,7 +125,7 @@ const features = [
                                 style={{ background: 'var(--phase-bg-surface)', border: '1px solid var(--phase-border)' }}
                             >
                                 <p className="text-[13px] leading-relaxed phase-text-secondary">
-                                    Three countries stand out: <span className="font-medium phase-text">Sudan</span> (score&nbsp;0.87), <span className="font-medium phase-text">Somalia</span> (0.74), and <span className="font-medium phase-text">DRC</span> (0.69). Combined, they represent 38M people in need receiving below-median per-capita funding.
+                                    <span className="font-mono font-medium phase-text">decide-reallocation</span> would shift funds toward <span className="font-medium phase-text">Sudan</span> and <span className="font-medium phase-text">Yemen</span>, lifting the equity score <span className="font-medium phase-text">0.76&nbsp;→&nbsp;0.81</span>. Nothing commits until you approve.
                                 </p>
                             </div>
                         </div>
@@ -133,8 +133,8 @@ const features = [
                             <kbd
                                 className="px-2 py-0.5 rounded font-mono text-[10px] transition-all duration-[600ms]"
                                 style={{ background: 'var(--phase-bg-surface)', border: '1px solid var(--phase-border)' }}
-                            >space</kbd>
-                            <span>Hold to speak</span>
+                            >⏎</kbd>
+                            <span>Human approves to commit</span>
                         </div>
                     </div>
                 </div>

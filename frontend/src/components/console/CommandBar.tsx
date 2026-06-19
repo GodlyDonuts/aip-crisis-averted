@@ -6,6 +6,7 @@ import { getFoundryStatus, type FoundryStatus } from "@/lib/api";
 import { CommandPalette } from "./CommandPalette";
 
 export type ConsoleModule =
+    | "agent"
     | "globe"
     | "synthesis"
     | "network"
@@ -13,6 +14,7 @@ export type ConsoleModule =
     | "analytics";
 
 const MODULES: { key: ConsoleModule; label: string; href: string }[] = [
+    { key: "agent", label: "Agent", href: "/agent" },
     { key: "globe", label: "Globe", href: "/globe" },
     { key: "synthesis", label: "Synthesis", href: "/synthesis" },
     { key: "network", label: "Network", href: "/network" },

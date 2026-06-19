@@ -26,38 +26,39 @@ const TECH_ITEMS = [
         ),
     },
     {
-        label: 'Google Gemini',
+        label: 'Typed Ontology',
         icon: (
             <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" className="w-7 h-7">
                 <defs>
-                    <linearGradient id="gem-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <linearGradient id="onto-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                         <stop offset="0%" stopColor="#4285F4" />
                         <stop offset="50%" stopColor="#9C27B0" />
                         <stop offset="100%" stopColor="#FF3D00" />
                     </linearGradient>
                 </defs>
-                <path d="M12 2C12 2 7 7.5 7 12s5 10 5 10 5-4.5 5-10S12 2 12 2z" fill="url(#gem-grad)" opacity="0.9" />
-                <path d="M2 12c0 0 5.5 5 10 5s10-5 10-5-4.5-5-10-5S2 12 2 12z" fill="url(#gem-grad)" opacity="0.6" />
+                <circle cx="6" cy="6" r="2.4" fill="url(#onto-grad)" />
+                <circle cx="18" cy="6" r="2.4" fill="url(#onto-grad)" opacity="0.7" />
+                <circle cx="12" cy="18" r="2.4" fill="url(#onto-grad)" opacity="0.85" />
+                <path d="M6 6h12M6 6l6 12M18 6l-6 12" stroke="url(#onto-grad)" strokeWidth="1.2" fill="none" opacity="0.6" />
             </svg>
         ),
     },
     {
-        label: 'ElevenLabs',
+        label: 'AIP Logic',
         icon: (
             <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="w-7 h-7">
                 <rect width="100" height="100" rx="20" fill="#1a1a1a" />
-                <rect x="30" y="20" width="14" height="60" rx="7" fill="white" />
-                <rect x="56" y="20" width="14" height="60" rx="7" fill="white" />
+                <path d="M55 18L30 56h18L42 82l30-40H52L55 18z" fill="white" />
             </svg>
         ),
     },
     {
-        label: 'Databricks',
+        label: 'Governed Actions',
         icon: (
             <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="w-7 h-7">
-                <rect width="100" height="100" rx="10" fill="#FF3621" />
-                <path d="M50 15L80 32v22L50 70 20 54V32L50 15z" fill="white" opacity="0.95" />
-                <path d="M50 45L80 62v18L50 85 20 80V62L50 45z" fill="white" opacity="0.6" />
+                <rect width="100" height="100" rx="10" fill="#0d7a5f" />
+                <path d="M50 14L80 27v20c0 19-13 32-30 39-17-7-30-20-30-39V27L50 14z" fill="white" opacity="0.95" />
+                <path d="M38 50l9 9 17-19" stroke="#0d7a5f" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
         ),
     },
@@ -171,7 +172,7 @@ export default function TechStack() {
                     transition={{ duration: 0.6, delay: 0.2 }}
                     className="mt-4 text-[15px] max-w-[480px] mx-auto leading-relaxed phase-text-secondary"
                 >
-                    A full-stack AI platform assembled from best-in-class tools for data, ML, and voice.
+                    An AIP-style platform: a typed ontology, deterministic engine, and governed Actions. Databricks and OpenRouter sit behind it as optional enhancement layers — it runs fully offline.
                 </motion.p>
             </div>
 

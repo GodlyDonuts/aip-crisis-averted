@@ -50,9 +50,11 @@ CHOKEPOINTS: list[Chokepoint] = [
     Chokepoint(
         "hormuz", "Strait of Hormuz", 26.57, 56.25,
         oil_transit_mbd=21.0, trade_share=0.030,
-        littoral_iso3=["IRN", "OMN", "ARE"], baseline_risk=0.62,
-        note="~21 Mb/d — roughly a fifth of global petroleum liquids; no "
-             "practical seaborne bypass for most Gulf crude.",
+        littoral_iso3=["IRN", "OMN", "ARE"], baseline_risk=0.86,
+        note="~21 Mb/d — roughly a fifth of global petroleum liquids. Declared "
+             "closed by Iran during the Feb-2026 war; open transits fell to "
+             "near zero through May before an April ceasefire and a June "
+             "reopening MoU. No practical seaborne bypass for Gulf crude.",
         reroute="East-West & Petroline pipelines (partial only)",
     ),
     Chokepoint(
@@ -66,17 +68,20 @@ CHOKEPOINTS: list[Chokepoint] = [
     Chokepoint(
         "bab_el_mandeb", "Bab-el-Mandeb", 12.6, 43.4,
         oil_transit_mbd=6.2, trade_share=0.120,
-        littoral_iso3=["YEM", "DJI", "ERI"], baseline_risk=0.78,
-        note="Gateway between the Gulf of Aden and the Red Sea / Suez; under "
-             "sustained anti-shipping threat from the Yemen theatre.",
+        littoral_iso3=["YEM", "DJI", "ERI"], baseline_risk=0.80,
+        note="Gateway between the Gulf of Aden and the Red Sea / Suez. A "
+             "tentative carrier return began in early 2026, but resurgent "
+             "Houthi strikes and the Iran war stalled any large-scale move "
+             "back off the Cape.",
         reroute="Cape of Good Hope (+10-14 days Asia↔Europe)",
     ),
     Chokepoint(
         "suez", "Suez Canal", 30.02, 32.55,
         oil_transit_mbd=9.2, trade_share=0.120,
         littoral_iso3=["EGY"], baseline_risk=0.55,
-        note="~12% of global trade and ~30% of container volume; a single "
-             "grounding (Ever Given, 2021) held up ~$60B/week of cargo.",
+        note="~12% of global trade and ~30% of container volume. Transits "
+             "ran ~60% below pre-crisis levels into 2026 as boxes stayed on "
+             "the Cape; a tentative carrier return is underway but fragile.",
         reroute="Cape of Good Hope (+10-14 days, +$ bunker)",
     ),
     Chokepoint(
@@ -90,9 +95,10 @@ CHOKEPOINTS: list[Chokepoint] = [
     Chokepoint(
         "panama", "Panama Canal", 9.08, -79.68,
         oil_transit_mbd=1.8, trade_share=0.050,
-        littoral_iso3=["PAN"], baseline_risk=0.40,
-        note="~5% of global maritime trade; draft and daily-slot limits "
-             "tighten sharply under Gatún Lake drought.",
+        littoral_iso3=["PAN"], baseline_risk=0.24,
+        note="~5% of global maritime trade. Recovered to full capacity "
+             "(38 daily slots) after the 2023-24 Gatún Lake drought; the "
+             "standing 2026 risk is a fresh El Niño watch, not low water.",
         reroute="Strait of Magellan / US land bridge (far costlier)",
     ),
     Chokepoint(
@@ -356,16 +362,25 @@ class Conflict:
 CONFLICTS: list[Conflict] = [
     Conflict("ukraine", "Russia–Ukraine war", "UKR", 48.5, 34.0, 0.98,
              "interstate", 2022,
-             "Largest interstate war in Europe since 1945; drives the Black "
-             "Sea grain and Russian energy disruptions."),
-    Conflict("gaza", "Gaza / Israel", "PSE", 31.4, 34.4, 0.92,
+             "Largest interstate war in Europe since 1945; grinding "
+             "Pokrovsk-axis fighting (Russia past 1M casualties) and a "
+             "fragile temporary Black Sea grain corridor."),
+    Conflict("iran", "Iran–Israel/US war (2026)", "IRN", 32.4, 53.7, 0.83,
+             "interstate", 2026,
+             "Feb-2026 Israeli–US strikes on Iran's nuclear and missile "
+             "program; Iran declared the Strait of Hormuz closed and open "
+             "transits fell to near zero before an April ceasefire and a "
+             "June reopening MoU."),
+    Conflict("gaza", "Gaza / Israel", "PSE", 31.4, 34.4, 0.74,
              "interstate", 2023,
-             "Triggered the Red Sea anti-shipping campaign that closed "
-             "Bab-el-Mandeb to much commercial traffic."),
-    Conflict("sudan", "Sudan civil war", "SDN", 15.5, 32.5, 0.95,
+             "Oct-2025 ceasefire holding but fragile along the 'yellow line'; "
+             "77% of Gaza still acute-food-insecure. Sparked the Red Sea "
+             "anti-shipping campaign on Bab-el-Mandeb."),
+    Conflict("sudan", "Sudan civil war", "SDN", 15.5, 32.5, 0.96,
              "civil", 2023,
-             "RSF–SAF war; world's largest displacement crisis, "
-             "near-invisible in global attention."),
+             "RSF seized El Fasher (Oct 2025); ~12M displaced and IPC-5 "
+             "famine. The world's largest crisis — and near-invisible in "
+             "global attention."),
     Conflict("yemen", "Yemen war / Houthi theatre", "YEM", 15.5, 44.2, 0.84,
              "civil", 2015,
              "Source of Red Sea / Bab-el-Mandeb missile and drone strikes on "
@@ -379,9 +394,10 @@ CONFLICTS: list[Conflict] = [
     Conflict("sahel_bfa", "Sahel insurgency (Burkina Faso)", "BFA", 12.5, -1.5, 0.78,
              "insurgency", 2018,
              "Highest terrorism-fatality burden globally in recent years."),
-    Conflict("drc", "DR Congo (east)", "COD", -1.5, 28.8, 0.82,
+    Conflict("drc", "DR Congo (east)", "COD", -1.5, 28.8, 0.85,
              "insurgency", 2022,
-             "M23 and ADF offensives in the mineral-rich Kivus."),
+             "M23 holds Goma and Bukavu after the 2025 offensives; mineral-"
+             "rich Kivus; the response plan is barely a fifth funded."),
     Conflict("ethiopia", "Ethiopia (Amhara / Tigray aftermath)", "ETH", 11.5, 38.5, 0.66,
              "civil", 2020,
              "Post-Tigray instability; severe and chronically underfunded."),

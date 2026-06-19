@@ -3,102 +3,105 @@
 import React, { useEffect, useRef, createContext, useContext, useState } from 'react';
 
 /*
- * Sphinx-style scroll-triggered theme phases.
- * 
- * Instead of painting individual sections different colors, we watch which
- * section is currently in the viewport and update CSS custom properties on
- * the <html> element.  Because every component reads from these variables,
- * the ENTIRE page — navbar, backgrounds, text, borders — shifts color
- * together as one cohesive phase.
- * 
- * Phases:
- *   phase1 (Hero)     — Deep Midnight Purple (Darkest)
- *   phase2 (Use Cases)— Deep Mocha / Aubergine
- *   phase3 (Features) — Warm Taupe / Clay (Dark text)
- *   phase4 (Footer)   — Warm Sand / Stone (Lightest)
+ * Scroll-triggered theme phases — operational palette.
+ *
+ * We watch which section is in the viewport and update CSS custom properties
+ * on <html>.  Every component reads from these variables, so the ENTIRE page
+ * shifts together as one cohesive phase.
+ *
+ * The whole landing now lives in the same cold, charcoal "ops console"
+ * language as the live product (Globe / Synthesis / Operations) — Palantir
+ * Blueprint dark, a single blue accent, sharp panels, mono numerals.  Instead
+ * of a warm color *journey*, the phases breathe through subtle surface
+ * deepening + accent shifts, so scrolling feels alive but never leaves the
+ * operational frame.  Tokens mirror the --pt-* system in globals.css.
  */
 
 // Phase definitions — all CSS custom properties that change
 const PHASES = {
+    // Hero — deepest, command-center black-blue
     phase1: {
-        '--phase-bg': '#1a1520',
-        '--phase-bg-surface': '#211c28',
-        '--phase-bg-elevated': '#2a2432',
-        '--phase-text': '#ede8e0',
-        '--phase-text-secondary': '#9e9590',
-        '--phase-text-muted': '#6e6560',
-        '--phase-border': 'rgba(255, 255, 255, 0.08)',
-        '--phase-accent': '#2dd4a8',
-        '--phase-accent-secondary': '#9b6dff',
-        '--phase-nav-bg': 'rgba(26, 21, 32, 0.92)',
-        '--phase-nav-text': '#6e6560',
-        '--phase-nav-text-hover': '#ede8e0',
-        '--phase-cta-bg': '#2dd4a8',
-        '--phase-cta-text': '#1a1520',
-        '--phase-window-bg': '#211c28',
-        '--phase-window-border': 'rgba(255, 255, 255, 0.08)',
-        '--phase-window-dot': 'rgba(255, 255, 255, 0.1)',
-        '--phase-grid-line': 'rgba(255, 255, 255, 0.035)',
+        '--phase-bg': '#080b10',
+        '--phase-bg-surface': '#0e141c',
+        '--phase-bg-elevated': '#141b25',
+        '--phase-text': '#e9eff6',
+        '--phase-text-secondary': '#98a6b5',
+        '--phase-text-muted': '#5d6b7a',
+        '--phase-border': 'rgba(151, 166, 181, 0.12)',
+        '--phase-accent': '#4c90f0',
+        '--phase-accent-secondary': '#6c7c91',
+        '--phase-nav-bg': 'rgba(8, 11, 16, 0.82)',
+        '--phase-nav-text': '#5d6b7a',
+        '--phase-nav-text-hover': '#e9eff6',
+        '--phase-cta-bg': '#2d72d2',
+        '--phase-cta-text': '#ffffff',
+        '--phase-window-bg': '#0c1219',
+        '--phase-window-border': 'rgba(151, 166, 181, 0.14)',
+        '--phase-window-dot': 'rgba(151, 166, 181, 0.22)',
+        '--phase-grid-line': 'rgba(151, 166, 181, 0.05)',
     },
+    // Tech stack — a half-step lifted
     phase2: {
-        '--phase-bg': '#362828',
-        '--phase-bg-surface': '#453535',
-        '--phase-bg-elevated': '#544242',
-        '--phase-text': '#f0eaea',
-        '--phase-text-secondary': '#b0a3a3',
-        '--phase-text-muted': '#857878',
-        '--phase-border': 'rgba(255, 255, 255, 0.09)',
-        '--phase-accent': '#34d399',
-        '--phase-accent-secondary': '#a78bfa',
-        '--phase-nav-bg': 'rgba(54, 40, 40, 0.92)',
-        '--phase-nav-text': '#857878',
-        '--phase-nav-text-hover': '#f0eaea',
-        '--phase-cta-bg': '#f0eaea',
-        '--phase-cta-text': '#362828',
-        '--phase-window-bg': '#453535',
-        '--phase-window-border': 'rgba(255, 255, 255, 0.09)',
-        '--phase-window-dot': 'rgba(255, 255, 255, 0.12)',
-        '--phase-grid-line': 'rgba(255, 255, 255, 0.04)',
+        '--phase-bg': '#0b0f16',
+        '--phase-bg-surface': '#121922',
+        '--phase-bg-elevated': '#18212c',
+        '--phase-text': '#eef3f9',
+        '--phase-text-secondary': '#a3b0bf',
+        '--phase-text-muted': '#677482',
+        '--phase-border': 'rgba(151, 166, 181, 0.14)',
+        '--phase-accent': '#4c90f0',
+        '--phase-accent-secondary': '#5fb0c9',
+        '--phase-nav-bg': 'rgba(11, 15, 22, 0.82)',
+        '--phase-nav-text': '#67748a',
+        '--phase-nav-text-hover': '#eef3f9',
+        '--phase-cta-bg': '#2d72d2',
+        '--phase-cta-text': '#ffffff',
+        '--phase-window-bg': '#0f161f',
+        '--phase-window-border': 'rgba(151, 166, 181, 0.14)',
+        '--phase-window-dot': 'rgba(151, 166, 181, 0.22)',
+        '--phase-grid-line': 'rgba(151, 166, 181, 0.05)',
     },
+    // Use cases / features — surface tier
     phase3: {
-        '--phase-bg': '#baa79d',
-        '--phase-bg-surface': '#c9b8b0',
-        '--phase-bg-elevated': '#d6c8c1',
-        '--phase-text': '#2e2521',
-        '--phase-text-secondary': '#5e514b',
-        '--phase-text-muted': '#857770',
-        '--phase-border': 'rgba(0, 0, 0, 0.08)',
-        '--phase-accent': '#059669',
-        '--phase-accent-secondary': '#7c3aed',
-        '--phase-nav-bg': 'rgba(186, 167, 157, 0.92)',
-        '--phase-nav-text': '#5e514b',
-        '--phase-nav-text-hover': '#2e2521',
-        '--phase-cta-bg': '#2e2521',
-        '--phase-cta-text': '#baa79d',
-        '--phase-window-bg': '#c9b8b0',
-        '--phase-window-border': 'rgba(0, 0, 0, 0.08)',
-        '--phase-window-dot': 'rgba(0, 0, 0, 0.12)',
-        '--phase-grid-line': 'rgba(0, 0, 0, 0.05)',
+        '--phase-bg': '#0d131b',
+        '--phase-bg-surface': '#141c26',
+        '--phase-bg-elevated': '#1b2530',
+        '--phase-text': '#f0f5fa',
+        '--phase-text-secondary': '#a8b4c2',
+        '--phase-text-muted': '#6b7889',
+        '--phase-border': 'rgba(151, 166, 181, 0.16)',
+        '--phase-accent': '#4c90f0',
+        '--phase-accent-secondary': '#72ca9b',
+        '--phase-nav-bg': 'rgba(13, 19, 27, 0.82)',
+        '--phase-nav-text': '#6b7889',
+        '--phase-nav-text-hover': '#f0f5fa',
+        '--phase-cta-bg': '#2d72d2',
+        '--phase-cta-text': '#ffffff',
+        '--phase-window-bg': '#111922',
+        '--phase-window-border': 'rgba(151, 166, 181, 0.16)',
+        '--phase-window-dot': 'rgba(151, 166, 181, 0.24)',
+        '--phase-grid-line': 'rgba(151, 166, 181, 0.055)',
     },
+    // Footer — settle back toward the deep
     phase4: {
-        '--phase-bg': '#e8e0d4',
-        '--phase-bg-surface': '#f5eee6',
-        '--phase-bg-elevated': '#ffffff',
-        '--phase-text': '#2a1f18',
-        '--phase-text-secondary': '#5e5248',
-        '--phase-text-muted': '#8a7e74',
-        '--phase-border': 'rgba(0, 0, 0, 0.08)',
-        '--phase-accent': '#1a8a6e',
-        '--phase-accent-secondary': '#7c4ddb',
-        '--phase-nav-bg': 'rgba(232, 224, 212, 0.92)',
-        '--phase-nav-text': '#8a7e74',
-        '--phase-nav-text-hover': '#2a1f18',
-        '--phase-cta-bg': '#2a1f18',
-        '--phase-cta-text': '#e8e0d4',
-        '--phase-window-bg': '#ffffff',
-        '--phase-window-border': 'rgba(0, 0, 0, 0.08)',
-        '--phase-window-dot': 'rgba(0, 0, 0, 0.12)',
-        '--phase-grid-line': 'rgba(0, 0, 0, 0.05)',
+        '--phase-bg': '#090c12',
+        '--phase-bg-surface': '#0f151d',
+        '--phase-bg-elevated': '#151d27',
+        '--phase-text': '#e9eff6',
+        '--phase-text-secondary': '#98a6b5',
+        '--phase-text-muted': '#5d6b7a',
+        '--phase-border': 'rgba(151, 166, 181, 0.12)',
+        '--phase-accent': '#4c90f0',
+        '--phase-accent-secondary': '#6c7c91',
+        '--phase-nav-bg': 'rgba(9, 12, 18, 0.82)',
+        '--phase-nav-text': '#5d6b7a',
+        '--phase-nav-text-hover': '#e9eff6',
+        '--phase-cta-bg': '#2d72d2',
+        '--phase-cta-text': '#ffffff',
+        '--phase-window-bg': '#0d141c',
+        '--phase-window-border': 'rgba(151, 166, 181, 0.12)',
+        '--phase-window-dot': 'rgba(151, 166, 181, 0.2)',
+        '--phase-grid-line': 'rgba(151, 166, 181, 0.05)',
     },
 } as const;
 

@@ -8,16 +8,16 @@ import { useTheme } from './ThemeProvider';
 const footerLinks: Record<string, { label: string; href: string }[]> = {
     Product: [
         { label: 'Globe Explorer', href: '/globe' },
+        { label: 'AIP Agent', href: '/agent' },
         { label: 'Decision Center', href: '/operations' },
-        { label: 'Voice Agent', href: '/globe' },
-        { label: 'API Documentation', href: '#' },
-        { label: 'Data Sources', href: '#resources' },
+        { label: 'Synthesis Watch-Floor', href: '/synthesis' },
+        { label: 'Entity Network', href: '/network' },
     ],
     Resources: [
         { label: 'HPC Tools API', href: 'https://hpc.tools' },
         { label: 'HDX HAPI', href: 'https://hapi.humdata.org/' },
-        { label: 'Databricks', href: 'https://www.databricks.com/' },
-        { label: 'ElevenLabs', href: 'https://elevenlabs.io/' },
+        { label: 'Databricks (optional)', href: 'https://www.databricks.com/' },
+        { label: 'OpenRouter (optional)', href: 'https://openrouter.ai/' },
     ],
     Project: [
         { label: 'About', href: '#about' },
@@ -53,14 +53,14 @@ export default function Footer() {
                     <div className="mt-10">
                         <Link
                             href="/globe"
-                            className="inline-flex items-center gap-2 text-[14px] font-medium px-8 py-3.5 rounded-full transition-all duration-[600ms]"
+                            className="group inline-flex items-center gap-2.5 text-[11px] font-bold tracking-[0.18em] uppercase px-7 py-3.5 rounded-[3px] transition-all duration-[600ms]"
                             style={{
                                 backgroundColor: 'var(--phase-cta-bg)',
                                 color: 'var(--phase-cta-text)',
                             }}
                         >
-                            Explore the Globe
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2">
+                            Enter the Globe
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className="transition-transform duration-300 group-hover:translate-x-0.5">
                                 <path d="M3 8h10M9 4l4 4-4 4" />
                             </svg>
                         </Link>
@@ -80,12 +80,14 @@ export default function Footer() {
                     {/* Brand */}
                     <div className="lg:col-span-2">
                         <div className="flex items-center gap-2.5 mb-4">
-                            <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-                                <circle cx="16" cy="16" r="14" stroke="var(--phase-accent)" strokeWidth="1.5" />
-                                <path d="M6 16h20M16 6c3 4 4.5 7 4.5 10s-1.5 6-4.5 10c-3-4-4.5-7-4.5-10s1.5-6 4.5-10z" stroke="var(--phase-accent)" strokeWidth="1.2" fill="none" />
+                            <svg width="20" height="20" viewBox="0 0 18 18" fill="none">
+                                <rect x="1.5" y="1.5" width="15" height="15" stroke="var(--phase-accent)" strokeWidth="1" />
+                                <circle cx="9" cy="9" r="3.25" stroke="var(--phase-text)" strokeWidth="1" />
+                                <circle cx="9" cy="9" r="1" fill="var(--phase-accent)" />
+                                <path d="M9 0v3M9 15v3M0 9h3M15 9h3" stroke="var(--phase-accent)" strokeWidth="1" />
                             </svg>
-                            <span className="text-[15px] font-semibold tracking-tight phase-text">
-                                crisis topo
+                            <span className="text-[13px] font-bold tracking-[0.2em] uppercase phase-text">
+                                Crisis Topography
                             </span>
                         </div>
                         <p className="text-[14px] leading-relaxed max-w-[280px] phase-text-muted">

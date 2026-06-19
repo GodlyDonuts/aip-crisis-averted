@@ -20,17 +20,10 @@ export function VoiceAgent() {
                 <div className="pulse-soft absolute -bottom-[10vh] left-[45%] w-[10vw] h-[15vh] bg-white rounded-full mix-blend-screen blur-[100px] opacity-40" />
             </div>
 
-            {/* Hold Space hint */}
-            <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-700 font-sans tracking-[0.2em] text-xs uppercase ${isSpacePressed
-                ? 'opacity-0 translate-y-4'
-                : 'opacity-50 text-white translate-y-0'
-                }`}>
-                <div className="flex items-center gap-3">
-                    <div className="w-1.5 h-1.5 rounded-full bg-white/50 animate-pulse" />
-                    Hold Space
-                    <div className="w-1.5 h-1.5 rounded-full bg-white/50 animate-pulse" />
-                </div>
-            </div>
+            {/* Hold-Space hint intentionally hidden: the demo uses the typed
+                /agent console, not push-to-talk. The voice overlay (aurora /
+                speaking glow) still works if space is held and voice is
+                configured, but no persistent affordance is shown. */}
 
             {/* Agent speaking indicator */}
             {hasStarted && isSpeaking && !isSpacePressed && (

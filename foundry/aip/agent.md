@@ -5,6 +5,17 @@ Instead of retrieving text chunks, the agent reasons over ontology objects
 and acts through ontology Actions — with a human approving anything that
 moves money.
 
+> **This is implemented and running, not just specified.** The agent lives at
+> [`backend/routers/agent.py`](../../backend/routers/agent.py) (a deterministic
+> planner that orchestrates the tools below against the ontology mirror) and is
+> exposed in the product at [`/agent`](../../frontend/src/app/agent/page.tsx) —
+> a console that streams the agent's plan, every typed tool call with the
+> ontology objects it touched, the grounded answer, and the proposed
+> `decide-reallocation` Action handed off to a human. It runs fully offline; an
+> LLM only rewrites the final prose. This file is the 1-to-1 spec for porting
+> that surface to Agent Studio + AIP Logic on a Foundry enrollment. Tests:
+> [`backend/test_agent.py`](../../backend/test_agent.py).
+
 ## Agent setup
 
 - **Name:** Pablo — Crisis Funding Analyst

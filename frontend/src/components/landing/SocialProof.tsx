@@ -67,10 +67,10 @@ export default function SocialProof() {
                     style={{ background: 'var(--phase-border)' }}
                 >
                     {[
-                        { value: '190+', label: 'Countries Mapped' },
-                        { value: '24.8M', label: 'People in Need Tracked' },
-                        { value: '$2.8B', label: 'Funding Analyzed' },
-                        { value: '5.5×', label: 'Largest Disparity' },
+                        { value: '63', label: 'Crisis Countries Scored' },
+                        { value: '11', label: 'Maritime Chokepoints' },
+                        { value: '$1.39T', label: 'Trade At Risk, Top Chokepoint' },
+                        { value: '0.76→0.81', label: 'Equity Lift, Governed' },
                     ].map((stat) => (
                         <div
                             key={stat.label}

@@ -71,23 +71,30 @@ body {
 .window-frame {
   background: var(--phase-window-bg);
   border: 1px solid var(--phase-window-border);
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
   transition: background-color 0.6s ease, border-color 0.6s ease;
 }
 
 .window-dots {
   display: flex;
-  gap: 6px;
-  padding: 14px 18px;
+  align-items: center;
+  gap: 5px;
+  padding: 11px 14px;
 }
 
 .window-dots span {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
   background: var(--phase-window-dot);
   transition: background-color 0.6s ease;
+}
+
+/* First marker reads as a live-status indicator, not a mac traffic light */
+.window-dots span:first-child {
+  background: var(--phase-accent);
+  border-radius: 50%;
 }
 
 /* ═══════════════════════════════════════════

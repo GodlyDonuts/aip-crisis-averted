@@ -56,6 +56,7 @@ export function CommandPalette() {
 
     const items: Item[] = useMemo(() => {
         const modules: Item[] = [
+            { id: "m-agent", label: "AIP Agent · Pablo", hint: "reason over the ontology", group: "Module", run: () => go("/agent") },
             { id: "m-globe", label: "Globe", hint: "3D command globe", group: "Module", run: () => go("/globe") },
             { id: "m-synth", label: "Synthesis Watch-Floor", hint: "fused threat board", group: "Module", run: () => go("/synthesis") },
             { id: "m-net", label: "Network Graph", hint: "entity resolution", group: "Module", run: () => go("/network") },
