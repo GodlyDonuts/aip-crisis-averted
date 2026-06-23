@@ -48,6 +48,19 @@ It does three things that matter to anyone who has shipped AI into production:
   Action. That boundary is the whole point of governed AI, enforced
   server-side, not by prompt.
 
+And it has depth beyond single-shot Q&A:
+
+- **It chains across domains in one turn.** "If Hormuz and Bab-el-Mandeb close,
+  which overlooked crises does that hurt, and fund the worst?" runs a typed
+  pipeline — score the chokepoints → cascade the closure → the grain-corridor
+  countries it exposes → a governed transfer to the worst-exposed crisis — each
+  step bound to the one it consumed.
+- **It holds the thread.** A follow-up — "why is it so high?" — resolves the
+  pronoun to the entity from the prior turn (conversational coreference).
+- **Every number drills to source.** Click a Crisis chip or the equity score in
+  the trace and a lineage drawer recomputes it from its source rows / per-crisis
+  terms, live — *recomputed == published*.
+
 The agent also **drives the console**: every answer carries "take me there"
 deep-links — assessing Yemen flies the [globe](docs/screenshots/globe-maritime.png)
 to Yemen in Threat mode; a disruption query opens the simulator pre-loaded. One
@@ -81,7 +94,7 @@ four products:
 | **Composite Threat Index** | One 0–1 score per country, a fixed-weight blend of five orthogonal signals — severity, funding deficit, **attention deficit**, conflict intensity, maritime exposure. Signals are rounded *before* blending, so the published index equals the blend of the bars on screen (there's a unit test for that). Surfaces the severe-but-unwatched crises funding misses. |
 | **Chokepoint supply-chain risk** | Each strait scored *live*: `baseline + 0.45·littoral_conflict + 0.06·littoral_severity`. The 2026 Iran war is one conflict object on Iran — because Iran is a Hormuz littoral state, the fusion drives Hormuz to **CRITICAL** automatically. Change one object, the maritime risk moves. |
 | **Trade-disruption simulator** | Close one or more straits and the engine walks the lane graph: stranded vs. rerouted cargo, added transit days, oil throughput, commodity mix, and — when the Black Sea grain corridor is severed — the active `Crisis` objects that lose food access. Maritime disruption cascading into humanitarian collapse, in one number. |
-| **Entity graph** | Countries, crises, plans, conflicts, chokepoints, lanes, commodities as one linked, queryable graph — the same object model the agent reasons over. |
+| **Entity graph** | Countries, crises, plans, conflicts, chokepoints, lanes, commodities as one linked, queryable graph — the same object model the agent reasons over. Select a country to see **cross-domain entity resolution** (the separate humanitarian / attention / conflict / maritime records that resolve to one entity on an ISO3 join, including a free-text conflict name with no code), or trace a **shortest-path link analysis** across domains — Yemen → Bab-el-Mandeb → grain corridor → grain. |
 
 ![CTI signal decomposition](docs/screenshots/threat-composition.png)
 
@@ -119,6 +132,25 @@ ontology Action). Proposal ids are deterministic
 The 2024 fixture, reproducible to the dollar: **8 proposals, equity
 0.7616 → 0.8056, top = Kenya → Ethiopia $23.9M (`RP-2024-d907d394`)**.
 
+The decision loop is governed end to end, the way an FDE would expect:
+
+- **The agent proposes but cannot apply.** Ask Pablo to "just approve it and move
+  the money" and he *refuses* — he names the real proposal, cites the rule, and
+  routes you to the Decision Center. The boundary is structural: the agent has no
+  code path to the apply-side Action.
+- **Maker-checker separation of duties.** The proposer can never approve; an
+  approver acts within their authority; transfers above $50M need a second
+  signature ([`policy.py`](backend/services/policy.py)).
+- **Tamper-evident audit ledger.** Every decision is a hash-chained entry
+  (`entry_hash = sha256(prev_hash + canonical(entry))`); altering one past entry
+  breaks the chain, and a Verify pass proves it.
+- **Decision-provenance receipts.** Each approval is bound by hash to the exact
+  proposal content, engine thresholds, and dataset snapshot it acted on — and
+  re-derived on read.
+- **Everything drills to source.** Click any number — a crisis aggregate or the
+  portfolio equity score — and it decomposes to its inputs and recomputes to the
+  published value, live.
+
 ```mermaid
 graph LR
     subgraph Ontology
@@ -153,10 +185,12 @@ Open [/agent](http://localhost:3000/agent) for the agent,
 [/network](http://localhost:3000/network) for the entity graph, and
 [/operations](http://localhost:3000/operations) for the Decision Center.
 
-**Verify the engines:** `cd backend && python3 -m pytest -q` → **39 tests**,
-including the two that matter — the agent can never report a number without a
-tool call, and a proposed Action can be staged but never self-executed. These
-are the same invariants an AIP Logic / Agent Studio port must reproduce.
+**Verify the engines:** `cd backend && python3 -m pytest -q` → **59 tests**,
+including the ones that matter — the agent can never report a number without a
+tool call, a proposed Action can be staged but never self-executed, the audit
+ledger detects a one-byte tamper at its exact entry, and the proposer is barred
+from approving its own transfer. These are the same invariants an AIP Logic /
+Agent Studio port must reproduce.
 
 ## How it ports to Palantir AIP
 
