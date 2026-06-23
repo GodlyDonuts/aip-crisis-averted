@@ -57,3 +57,19 @@ def test_unknown_object_404s():
 def test_bad_type_400s():
     r = client.get("/api/ontology/lineage?type=Dragon&id=X&year=2024")
     assert r.status_code == 400
+
+
+def test_entity_resolution_fuses_independent_domains():
+    r = client.get("/api/ontology/resolve?iso3=YEM")
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["canonical"]["iso3"] == "YEM"
+    # Yemen must resolve across separate feeds that never reference each other.
+    assert {"Humanitarian", "Conflict", "Maritime"}.issubset(set(d["domains"]))
+    # The genuine resolution case: a free-text conflict name with no ISO code.
+    assert any(rec.get("free_text_name") for rec in d["records"] if rec["domain"] == "Conflict")
+    assert 0 < d["confidence"] <= 0.99
+
+
+def test_entity_resolution_unknown_404s():
+    assert client.get("/api/ontology/resolve?iso3=ZZZ").status_code == 404

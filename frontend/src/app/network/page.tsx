@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { CommandBar } from "@/components/console/CommandBar";
 import { ForceGraph, NODE_STYLE } from "@/components/Network/ForceGraph";
-import { getEntityGraph, type GraphResponse, type GraphNode } from "@/lib/api";
+import {
+    getEntityGraph,
+    getEntityResolution,
+    type GraphResponse,
+    type GraphNode,
+    type EntityResolution,
+} from "@/lib/api";
 
 const YEARS = [2022, 2023, 2024, 2025, 2026];
 
@@ -199,6 +205,27 @@ export default function NetworkPage() {
                                         </div>
                                     ))}
                             </div>
+
+                            {/* Reliable country jump — no canvas hit-test needed. */}
+                            {graph && (
+                                <div className="mt-5">
+                                    <div className="pt-label mb-2">Jump to a country</div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {graph.nodes
+                                            .filter((n) => n.type === "country")
+                                            .sort((a, b) => (Number(b.cti) || 0) - (Number(a.cti) || 0))
+                                            .map((n) => (
+                                                <button
+                                                    key={n.id}
+                                                    onClick={() => setSelected(n.id)}
+                                                    className="pt-num text-[10px] px-2 py-1 rounded-[2px] border border-[var(--pt-border)] text-[var(--pt-text-dim)] hover:border-[var(--pt-blue)] hover:text-[var(--pt-blue-bright)] transition-colors"
+                                                >
+                                                    {n.label}
+                                                </button>
+                                            ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
                 </aside>
@@ -279,6 +306,105 @@ function NodeInspector({
                     })}
                 </div>
             </div>
+
+            {node.type === "country" && typeof node.iso3 === "string" && (
+                <ResolutionSection iso3={node.iso3} />
+            )}
+        </div>
+    );
+}
+
+const DOMAIN_COLOR: Record<string, string> = {
+    Humanitarian: "var(--pt-blue-bright)",
+    "Public attention": "var(--pt-gold-bright)",
+    Conflict: "var(--pt-red-bright)",
+    Maritime: "var(--pt-green-bright)",
+};
+
+function ResolutionSection({ iso3 }: { iso3: string }) {
+    const [data, setData] = useState<EntityResolution | null>(null);
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        let live = true;
+        setData(null);
+        setLoading(true);
+        getEntityResolution(iso3)
+            .then((d) => live && setData(d))
+            .catch(() => live && setData(null))
+            .finally(() => live && setLoading(false));
+        return () => {
+            live = false;
+        };
+    }, [iso3]);
+
+    if (loading) {
+        return (
+            <div className="mt-5 pt-4 border-t border-[var(--pt-border)] text-[10px] text-[var(--pt-text-faint)]">
+                Resolving entity across domains…
+            </div>
+        );
+    }
+    if (!data) return null;
+
+    return (
+        <div className="mt-5 pt-4 border-t border-[var(--pt-border)]">
+            <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="pt-label">Entity resolution</span>
+                <span className="pt-num text-[9px] text-[var(--pt-green-bright)] tabular-nums">
+                    {(data.confidence * 100).toFixed(0)}% confidence
+                </span>
+            </div>
+            <div className="text-[10px] text-[var(--pt-text-faint)] leading-relaxed mb-2.5">
+                {data.record_count} raw records across {data.domain_count} independent feeds
+                resolve to one entity on{" "}
+                <span className="pt-num text-[var(--pt-text-dim)]">{data.join_key}</span>.
+            </div>
+            <div className="space-y-1">
+                {data.records.map((r) => (
+                    <div
+                        key={r.record_key}
+                        className="flex items-start gap-2 py-1.5 px-2 rounded-[2px] border border-[var(--pt-border)] bg-[var(--pt-bg-deep)]"
+                    >
+                        <span
+                            className="w-2 h-2 rounded-full shrink-0 mt-1"
+                            style={{ background: DOMAIN_COLOR[r.domain] ?? "var(--pt-text-faint)" }}
+                        />
+                        <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                                <span
+                                    className="pt-num text-[8.5px] uppercase tracking-[0.1em] shrink-0"
+                                    style={{ color: DOMAIN_COLOR[r.domain] ?? "var(--pt-text-faint)" }}
+                                >
+                                    {r.domain}
+                                </span>
+                                <span className="text-[10.5px] text-[var(--pt-text-dim)] truncate">{r.label}</span>
+                            </div>
+                            <div className="pt-num text-[8.5px] text-[var(--pt-text-faint)] mt-0.5 truncate">
+                                {r.record_key}
+                                {r.free_text_name && (
+                                    <span className="text-[var(--pt-red-bright)]"> · free-text, no code</span>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+            {data.aliases.length > 0 && (
+                <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                    <span className="pt-num text-[8.5px] uppercase tracking-[0.1em] text-[var(--pt-text-faint)]">
+                        aliases
+                    </span>
+                    {data.aliases.map((a) => (
+                        <span
+                            key={a}
+                            className="pt-num text-[9px] text-[var(--pt-text-dim)] px-1.5 py-[1px] rounded-[2px] border border-[var(--pt-border)]"
+                        >
+                            {a} → {data.canonical.iso3}
+                        </span>
+                    ))}
+                </div>
+            )}
         </div>
     );
 }

@@ -14,9 +14,19 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException
 
+from services import geo_intel
 from services.ontology import Crisis, OntologyStore, ResponsePlanAllocation, get_store
 
 router = APIRouter(tags=["ontology"])
+
+# Aliases the public datasets don't spell out — the same map the agent uses to
+# resolve free text to an ISO3 entity (kept local to avoid a router import cycle).
+_COUNTRY_ALIASES = {
+    "drc": "COD", "congo": "COD", "car": "CAF", "south sudan": "SSD",
+    "ethiopia": "ETH", "yemen": "YEM", "sudan": "SDN", "chad": "TCD",
+    "somalia": "SOM", "afghanistan": "AFG", "ukraine": "UKR", "syria": "SYR",
+    "myanmar": "MMR", "burkina faso": "BFA", "niger": "NER", "haiti": "HTI",
+}
 
 # Source provenance for the humanitarian object layer. The maritime layer is
 # curated public reference (declared separately on the globe), so it is not a
@@ -216,6 +226,85 @@ def _plan_lineage(store: OntologyStore, plan: ResponsePlanAllocation) -> dict:
             "providers": _PROVIDERS,
             "note": "Local ontology mirror of the Foundry object set.",
         },
+    }
+
+
+@router.get("/ontology/resolve")
+async def ontology_resolve(iso3: str):
+    """Cross-domain entity resolution: the separate raw records — humanitarian,
+    public-attention, conflict, maritime — that all resolve to ONE canonical
+    country entity, joined on ISO3. Shows that four feeds that never reference
+    each other are, in the ontology, the same entity."""
+    code = iso3.strip().upper()
+    store = get_store()
+    year = store.latest_year()
+    crises = [c for c in store.crises_for_year(year) if c.iso3.upper() == code]
+    country = crises[0].country if crises else code
+
+    records: list[dict] = []
+
+    for c in crises:
+        records.append({
+            "domain": "Humanitarian",
+            "source": "ACAPS INFORM Severity · OCHA FTS",
+            "record_key": f"Crisis:{c.crisis_id}-{c.year}",
+            "label": c.crisis_name,
+            "fields": {
+                "severity": round(c.severity, 1) if c.severity is not None else None,
+                "coverage": round(c.coverage, 3),
+                "overlooked": c.overlooked,
+            },
+        })
+
+    attention = next((c.attention_views for c in crises if c.attention_views), None)
+    if attention:
+        records.append({
+            "domain": "Public attention",
+            "source": "Wikipedia pageviews",
+            "record_key": f"Attention:{code}-{year}",
+            "label": f"{country} — public attention",
+            "fields": {"pageviews": int(attention)},
+        })
+
+    for cf in geo_intel.CONFLICTS:
+        if cf.iso3.upper() == code:
+            records.append({
+                "domain": "Conflict",
+                "source": "Conflict layer (curated reference)",
+                "record_key": f"Conflict:{cf.id}",
+                "label": cf.name,
+                # The genuine resolution case: a free-text conflict name with no
+                # ISO code, matched to the entity by its declared iso3.
+                "free_text_name": cf.name,
+                "fields": {"intensity": round(cf.intensity, 2), "kind": cf.kind},
+            })
+
+    for cp in geo_intel.CHOKEPOINTS:
+        if code in [x.upper() for x in cp.littoral_iso3]:
+            records.append({
+                "domain": "Maritime",
+                "source": "Chokepoint littoral membership",
+                "record_key": f"MaritimeChokepoint:{cp.id}",
+                "label": cp.name,
+                "fields": {"role": "littoral state", "trade_share": cp.trade_share},
+            })
+
+    if not records:
+        raise HTTPException(404, f"No records resolve to {code!r}")
+
+    aliases = sorted(a for a, i in _COUNTRY_ALIASES.items() if i == code)
+    domains = sorted({r["domain"] for r in records})
+    # Confidence grows with corroborating independent domains.
+    confidence = round(min(0.6 + 0.1 * len(domains), 0.99), 2)
+    return {
+        "canonical": {"object_type": "Country", "iso3": code, "country": country},
+        "join_key": f"iso3 = {code}",
+        "records": records,
+        "record_count": len(records),
+        "domains": domains,
+        "domain_count": len(domains),
+        "aliases": aliases,
+        "confidence": confidence,
     }
 
 

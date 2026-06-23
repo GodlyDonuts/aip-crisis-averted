@@ -968,3 +968,29 @@ export async function getLineage(
   const params = new URLSearchParams({ type, id, year: String(year) });
   return apiFetch(`/api/ontology/lineage?${params}`);
 }
+
+// ── cross-domain entity resolution ─────────────────────────────────────────
+
+export interface ResolutionRecord {
+  domain: string;
+  source: string;
+  record_key: string;
+  label: string;
+  free_text_name?: string;
+  fields: Record<string, unknown>;
+}
+
+export interface EntityResolution {
+  canonical: { object_type: string; iso3: string; country: string };
+  join_key: string;
+  records: ResolutionRecord[];
+  record_count: number;
+  domains: string[];
+  domain_count: number;
+  aliases: string[];
+  confidence: number;
+}
+
+export async function getEntityResolution(iso3: string): Promise<EntityResolution> {
+  return apiFetch(`/api/ontology/resolve?iso3=${encodeURIComponent(iso3)}`);
+}
