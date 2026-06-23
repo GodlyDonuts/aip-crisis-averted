@@ -48,18 +48,32 @@ function nodeRadius(n: GraphNode): number {
  * Self-contained force-directed graph on canvas. O(n²) repulsion is fine
  * for the ~60-node fused entity graph and keeps the bundle dependency-free.
  */
+/** Sorted edge key so undirected edges match regardless of direction. */
+export function edgeKey(a: string, b: string): string {
+    return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
 export function ForceGraph({
     nodes,
     edges,
     selectedId,
     onSelect,
+    pathNodes,
+    pathEdgeKeys,
 }: {
     nodes: GraphNode[];
     edges: GraphEdge[];
     selectedId: string | null;
     onSelect: (id: string | null) => void;
+    pathNodes?: Set<string>;
+    pathEdgeKeys?: Set<string>;
 }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    // Path-highlight state read live by the render loop without restarting it.
+    const pathNodesRef = useRef<Set<string> | undefined>(pathNodes);
+    pathNodesRef.current = pathNodes;
+    const pathEdgeKeysRef = useRef<Set<string> | undefined>(pathEdgeKeys);
+    pathEdgeKeysRef.current = pathEdgeKeys;
     const wrapRef = useRef<HTMLDivElement>(null);
     const posRef = useRef<Map<string, Pt>>(new Map());
     const rafRef = useRef<number>(0);
@@ -203,23 +217,31 @@ export function ForceGraph({
             const hov = hoverRef.current;
             const focus = sel || hov;
             const neighbors = focus ? adj.current.get(focus) : null;
+            const pNodes = pathNodesRef.current;
+            const pEdges = pathEdgeKeysRef.current;
+            const pathMode = !!pNodes && pNodes.size > 0;
 
             // Edges
             edges.forEach((e) => {
                 const p = pos.get(e.source);
                 const q = pos.get(e.target);
                 if (!p || !q) return;
-                const lit =
-                    focus && (e.source === focus || e.target === focus);
                 ctx.beginPath();
                 ctx.moveTo(p.x, p.y);
                 ctx.lineTo(q.x, q.y);
-                ctx.strokeStyle = lit
-                    ? "rgba(76,144,240,0.55)"
-                    : focus
-                        ? "rgba(151,166,181,0.05)"
-                        : "rgba(151,166,181,0.13)";
-                ctx.lineWidth = lit ? 1.4 : 0.7;
+                if (pathMode) {
+                    const onPath = pEdges?.has(edgeKey(e.source, e.target));
+                    ctx.strokeStyle = onPath ? "rgba(251,208,101,0.9)" : "rgba(151,166,181,0.05)";
+                    ctx.lineWidth = onPath ? 2.2 : 0.6;
+                } else {
+                    const lit = focus && (e.source === focus || e.target === focus);
+                    ctx.strokeStyle = lit
+                        ? "rgba(76,144,240,0.55)"
+                        : focus
+                            ? "rgba(151,166,181,0.05)"
+                            : "rgba(151,166,181,0.13)";
+                    ctx.lineWidth = lit ? 1.4 : 0.7;
+                }
                 ctx.stroke();
             });
 
@@ -228,35 +250,34 @@ export function ForceGraph({
                 const n = nodeById.get(id);
                 if (!n) return;
                 const style = NODE_STYLE[n.type] ?? NODE_STYLE.commodity;
-                const isFocus = id === focus;
-                const isNeighbor = neighbors?.has(id);
-                const dim = focus && !isFocus && !isNeighbor;
+                const onPath = pathMode && pNodes!.has(id);
+                const isFocus = pathMode ? false : id === focus;
+                const isNeighbor = pathMode ? false : neighbors?.has(id);
+                const dim = pathMode ? !onPath : focus && !isFocus && !isNeighbor;
 
-                ctx.globalAlpha = dim ? 0.22 : 1;
-                // glow for focus
-                if (isFocus) {
+                ctx.globalAlpha = dim ? 0.18 : 1;
+                // glow for focus / path nodes
+                if (isFocus || onPath) {
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.r + 6, 0, Math.PI * 2);
-                    ctx.fillStyle = style.color + "22";
+                    ctx.fillStyle = (onPath ? "#fbd065" : style.color) + "22";
                     ctx.fill();
                 }
                 ctx.beginPath();
                 ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                 ctx.fillStyle = style.color;
                 ctx.fill();
-                ctx.lineWidth = isFocus ? 2 : 1;
-                ctx.strokeStyle = isFocus ? "#fff" : "rgba(13,17,23,0.85)";
+                ctx.lineWidth = isFocus || onPath ? 2 : 1;
+                ctx.strokeStyle = onPath ? "#fbd065" : isFocus ? "#fff" : "rgba(13,17,23,0.85)";
                 ctx.stroke();
 
-                // Labels: countries always; others on focus/neighbor
-                // Only countries are labelled by default; everything else
-                // reveals its label on focus/neighbour — keeps the graph clean.
-                const showLabel = n.type === "country" || isFocus || isNeighbor;
+                // Labels: countries always; others on focus/neighbor/path.
+                const showLabel = n.type === "country" || isFocus || isNeighbor || onPath;
                 if (showLabel && !dim) {
-                    ctx.globalAlpha = isFocus || isNeighbor ? 1 : 0.8;
-                    ctx.font = `${n.type === "country" ? 600 : 400} ${n.type === "country" ? 11 : 9.5
+                    ctx.globalAlpha = isFocus || isNeighbor || onPath ? 1 : 0.8;
+                    ctx.font = `${n.type === "country" || onPath ? 600 : 400} ${n.type === "country" ? 11 : 9.5
                         }px var(--font-geist-mono), monospace`;
-                    ctx.fillStyle = isFocus
+                    ctx.fillStyle = isFocus || onPath
                         ? "#fff"
                         : n.type === "country"
                             ? "#dde6ee"

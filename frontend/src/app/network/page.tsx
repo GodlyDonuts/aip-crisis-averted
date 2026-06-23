@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { CommandBar } from "@/components/console/CommandBar";
-import { ForceGraph, NODE_STYLE } from "@/components/Network/ForceGraph";
+import { ForceGraph, NODE_STYLE, edgeKey } from "@/components/Network/ForceGraph";
 import {
     getEntityGraph,
     getEntityResolution,
@@ -20,6 +20,7 @@ export default function NetworkPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
+    const [pathTarget, setPathTarget] = useState<string | null>(null);
     const [hiddenTypes, setHiddenTypes] = useState<Set<string>>(new Set());
 
     // Graph filtered by hidden node types (drop nodes + any edges touching them)
@@ -65,6 +66,76 @@ export default function NetworkPage() {
                 out.push({ node: byId.get(e.source)!, rel: e.rel });
         });
         return out;
+    }, [filtered, selected]);
+
+    // Link analysis: shortest path between the selected node and a chosen target.
+    const adjacency = useMemo(() => {
+        const a = new Map<string, { id: string; rel: string }[]>();
+        filtered?.edges.forEach((e) => {
+            if (!a.has(e.source)) a.set(e.source, []);
+            if (!a.has(e.target)) a.set(e.target, []);
+            a.get(e.source)!.push({ id: e.target, rel: e.rel });
+            a.get(e.target)!.push({ id: e.source, rel: e.rel });
+        });
+        return a;
+    }, [filtered]);
+
+    const nodeById = useMemo(
+        () => new Map((filtered?.nodes ?? []).map((n) => [n.id, n])),
+        [filtered]
+    );
+
+    const path = useMemo(() => {
+        if (!selected || !pathTarget || selected === pathTarget) return null;
+        const prev = new Map<string, { from: string; rel: string }>();
+        const seen = new Set([selected]);
+        const queue = [selected];
+        while (queue.length) {
+            const cur = queue.shift()!;
+            if (cur === pathTarget) break;
+            for (const { id, rel } of adjacency.get(cur) ?? []) {
+                if (!seen.has(id)) {
+                    seen.add(id);
+                    prev.set(id, { from: cur, rel });
+                    queue.push(id);
+                }
+            }
+        }
+        if (!seen.has(pathTarget)) return { found: false, nodes: [] as string[], hops: [] as { from: string; to: string; rel: string }[] };
+        const nodes = [pathTarget];
+        const hops: { from: string; to: string; rel: string }[] = [];
+        let cur = pathTarget;
+        while (cur !== selected) {
+            const p = prev.get(cur)!;
+            hops.unshift({ from: p.from, to: cur, rel: p.rel });
+            nodes.unshift(p.from);
+            cur = p.from;
+        }
+        return { found: true, nodes, hops };
+    }, [selected, pathTarget, adjacency]);
+
+    const pathNodes = useMemo(
+        () => (path?.found ? new Set(path.nodes) : undefined),
+        [path]
+    );
+    const pathEdgeKeys = useMemo(
+        () => (path?.found ? new Set(path.hops.map((h) => edgeKey(h.from, h.to))) : undefined),
+        [path]
+    );
+
+    // Clear any traced path when the selection changes.
+    useEffect(() => {
+        setPathTarget(null);
+    }, [selected]);
+
+    // Candidate path targets across domains — countries, plus the maritime and
+    // commodity entities so a humanitarian node can be traced to a trade one.
+    const pathTargetOptions = useMemo(() => {
+        if (!filtered) return [];
+        const order: Record<string, number> = { country: 0, chokepoint: 1, commodity: 2, lane: 3, conflict: 4 };
+        return filtered.nodes
+            .filter((n) => n.id !== selected && n.type in order)
+            .sort((a, b) => (order[a.type] - order[b.type]) || a.label.localeCompare(b.label));
     }, [filtered, selected]);
 
     return (
@@ -174,6 +245,8 @@ export default function NetworkPage() {
                             edges={filtered.edges}
                             selectedId={selected}
                             onSelect={setSelected}
+                            pathNodes={pathNodes}
+                            pathEdgeKeys={pathEdgeKeys}
                         />
                     )}
                 </div>
@@ -181,7 +254,16 @@ export default function NetworkPage() {
                 {/* Inspector */}
                 <aside className="w-[320px] shrink-0 border-l border-[var(--pt-border)] bg-[var(--pt-surface)] overflow-y-auto pt-scroll">
                     {selectedNode ? (
-                        <NodeInspector node={selectedNode} connections={connections} onSelect={setSelected} />
+                        <NodeInspector
+                            node={selectedNode}
+                            connections={connections}
+                            onSelect={setSelected}
+                            pathTargetOptions={pathTargetOptions}
+                            pathTarget={pathTarget}
+                            onPathTarget={setPathTarget}
+                            path={path}
+                            nodeLabel={(id) => nodeById.get(id)?.label ?? id}
+                        />
                     ) : (
                         <div className="p-5">
                             <div className="pt-label mb-2">Inspector</div>
@@ -245,14 +327,30 @@ function Stat({ label, value, mono }: { label: string; value: number; mono?: boo
     );
 }
 
+interface PathResult {
+    found: boolean;
+    nodes: string[];
+    hops: { from: string; to: string; rel: string }[];
+}
+
 function NodeInspector({
     node,
     connections,
     onSelect,
+    pathTargetOptions,
+    pathTarget,
+    onPathTarget,
+    path,
+    nodeLabel,
 }: {
     node: GraphNode;
     connections: { node: GraphNode; rel: string }[];
     onSelect: (id: string) => void;
+    pathTargetOptions: GraphNode[];
+    pathTarget: string | null;
+    onPathTarget: (id: string | null) => void;
+    path: PathResult | null;
+    nodeLabel: (id: string) => string;
 }) {
     const style = NODE_STYLE[node.type] ?? NODE_STYLE.commodity;
     const fields = Object.entries(node).filter(
@@ -305,6 +403,63 @@ function NodeInspector({
                         );
                     })}
                 </div>
+            </div>
+
+            {/* Link analysis — shortest path to another entity */}
+            <div className="mt-5 pt-4 border-t border-[var(--pt-border)]">
+                <div className="pt-label mb-2">Link analysis · shortest path</div>
+                <select
+                    value={pathTarget ?? ""}
+                    onChange={(e) => onPathTarget(e.target.value || null)}
+                    className="pt-input w-full !text-[11px]"
+                >
+                    <option value="">Trace a path from {node.label} to…</option>
+                    {pathTargetOptions.map((o) => (
+                        <option key={o.id} value={o.id}>
+                            {o.label} · {NODE_STYLE[o.type]?.label ?? o.type}
+                        </option>
+                    ))}
+                </select>
+
+                {path &&
+                    (path.found ? (
+                        <div className="mt-3">
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="pt-num text-[9px] tracking-[0.12em] uppercase text-[var(--pt-gold-bright)]">
+                                    {path.hops.length} hop{path.hops.length === 1 ? "" : "s"}
+                                </span>
+                                <button
+                                    onClick={() => onPathTarget(null)}
+                                    className="pt-num text-[9px] text-[var(--pt-text-faint)] hover:text-[var(--pt-text)]"
+                                >
+                                    clear
+                                </button>
+                            </div>
+                            <ol className="space-y-1">
+                                {path.nodes.map((id, i) => (
+                                    <li key={id}>
+                                        {i > 0 && (
+                                            <div className="pt-num text-[8.5px] uppercase tracking-[0.1em] text-[var(--pt-text-faint)] pl-3 py-0.5">
+                                                ↓ {path.hops[i - 1].rel}
+                                            </div>
+                                        )}
+                                        <button
+                                            onClick={() => onSelect(id)}
+                                            className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[2px] border border-[rgba(251,208,101,0.35)] bg-[var(--pt-gold-ghost)] text-left hover:border-[var(--pt-gold-bright)] transition-colors"
+                                        >
+                                            <span className="text-[11px] text-[var(--pt-text)] truncate">
+                                                {nodeLabel(id)}
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ol>
+                        </div>
+                    ) : (
+                        <div className="mt-2 text-[10px] text-[var(--pt-text-faint)]">
+                            No path between these entities in the current graph.
+                        </div>
+                    ))}
             </div>
 
             {node.type === "country" && typeof node.iso3 === "string" && (
