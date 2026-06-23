@@ -57,6 +57,16 @@ async def ledger_verify():
     return reallocation.verify_ledger()
 
 
+@router.get("/reallocation/proposals/{proposal_id}/provenance")
+async def proposal_provenance(proposal_id: str):
+    """The decision receipt binding an approval to the exact proposal content,
+    engine thresholds, and dataset snapshot it acted on."""
+    try:
+        return reallocation.proposal_provenance(proposal_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Unknown proposal {proposal_id}")
+
+
 @router.get("/foundry/status")
 async def foundry_status():
     """Live Foundry link status for the console chrome and ledger panel."""

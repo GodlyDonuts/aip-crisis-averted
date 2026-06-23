@@ -361,6 +361,83 @@ def verify_ledger() -> dict:
     }
 
 
+# Decision provenance — bind every approval to the exact inputs it acted on.
+# A receipt commits, by hash, to (a) the proposal's content, (b) the engine
+# thresholds that produced it, and (c) a fingerprint of the dataset snapshot.
+# The receipt hash is folded into the audit entry, so it inherits the ledger's
+# tamper-evidence: you cannot later claim an approval acted on different numbers.
+_ENGINE_THRESHOLDS = {
+    "recipient_min_severity": RECIPIENT_MIN_SEVERITY,
+    "recipient_max_coverage": RECIPIENT_MAX_COVERAGE,
+    "donor_min_percent_funded": DONOR_MIN_PERCENT_FUNDED,
+    "donor_max_linked_severity": DONOR_MAX_LINKED_SEVERITY,
+    "donor_transfer_cap_frac": DONOR_TRANSFER_CAP_FRAC,
+    "recipient_gap_frac": RECIPIENT_GAP_FRAC,
+    "min_proposal_usd": MIN_PROPOSAL_USD,
+}
+
+
+def _sha(s: str) -> str:
+    return hashlib.sha256(s.encode()).hexdigest()
+
+
+def _thresholds_digest() -> str:
+    return _sha(json.dumps(_ENGINE_THRESHOLDS, sort_keys=True, separators=(",", ":")))
+
+
+def _dataset_fingerprint(store) -> str:
+    total_req = sum(p.requirements_usd for p in store.plans.values())
+    total_fund = sum(p.funding_usd for p in store.plans.values())
+    return _sha(f"crises={len(store.crises)}|plans={len(store.plans)}|"
+                f"req={total_req:.0f}|fund={total_fund:.0f}")
+
+
+def _decision_receipt(proposal: dict, state: dict, store) -> dict:
+    eb, ea = state.get("equity_score_before"), state.get("equity_score_after")
+    content = "|".join([
+        proposal["proposal_id"],
+        proposal.get("donor", {}).get("iso3", ""),
+        proposal.get("recipient", {}).get("iso3", ""),
+        f"{proposal['amount_usd']:.2f}",
+        f"{(eb or 0):.6f}", f"{(ea or 0):.6f}",
+    ])
+    content_hash = _sha(content)
+    thresholds = _thresholds_digest()
+    dataset = _dataset_fingerprint(store)
+    receipt_hash = _sha(f"{content_hash}{thresholds}{dataset}{state.get('year')}")
+    return {
+        "proposal_content_hash": content_hash,
+        "engine_thresholds_digest": thresholds,
+        "dataset_fingerprint": dataset,
+        "year": state.get("year"),
+        "equity_before": eb,
+        "equity_after": ea,
+        "receipt_hash": receipt_hash,
+    }
+
+
+def proposal_provenance(proposal_id: str) -> dict:
+    """Return the decision receipt for a decided proposal, re-deriving it from
+    the stored content + current engine/dataset to prove it still binds."""
+    with _lock:
+        state = _load_state()
+        proposal = state["proposals"].get(proposal_id)
+        if proposal is None:
+            raise KeyError(proposal_id)
+        stored = proposal.get("provenance")
+        if not stored:
+            return {"bound": False, "reason": "Proposal has no decision (pending)."}
+        recomputed = _decision_receipt(proposal, state, get_store())
+        return {
+            "bound": True,
+            "decided_by": proposal.get("decided_by"),
+            "decided_at": proposal.get("decided_at"),
+            "status": proposal.get("status"),
+            "receipt": stored,
+            "verified": recomputed["receipt_hash"] == stored.get("receipt_hash"),
+        }
+
+
 def _response(state: dict) -> dict:
     return {
         "year": state["year"],
@@ -441,8 +518,13 @@ def decide(proposal_id: str, decision: str, note: str | None, reviewer: str | No
         proposal["decided_at"] = _now()
         proposal["decided_by"] = actor
         proposal["decision_note"] = note
+        # Bind the decision to the exact proposal content, engine thresholds, and
+        # dataset snapshot it acted on; fold the receipt hash into the audit chain.
+        receipt = _decision_receipt(proposal, state, get_store())
+        proposal["provenance"] = receipt
+        detail = note or f"{proposal['status'].capitalize()} via Decision Center"
         _audit(state, proposal_id, proposal["status"], actor,
-               note or f"{proposal['status'].capitalize()} via Decision Center")
+               f"{detail} · receipt {receipt['receipt_hash'][:8]}")
         _save_state(state)
 
         # Commit the ledger to Foundry (async, never blocks or breaks the app)

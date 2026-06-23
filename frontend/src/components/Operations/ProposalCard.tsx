@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
-import type { ReallocationProposal } from "@/lib/api";
+import React, { useEffect, useState } from "react";
+import {
+    getProposalProvenance,
+    type ReallocationProposal,
+    type ProposalProvenance,
+} from "@/lib/api";
 import { SeverityBadge } from "./SeverityBadge";
 import {
     EM_DASH,
@@ -39,6 +43,65 @@ function CoverageBar({ pct, tone }: { pct: number | null; tone: "blue" | "red" |
     return (
         <div className="pt-bar mt-1.5 w-full max-w-[260px]">
             <span style={{ width: `${(clamped / 130) * 100}%`, background: color }} />
+        </div>
+    );
+}
+
+function hashShort(h?: string): string {
+    return h ? `…${h.slice(-12)}` : "—";
+}
+
+/** Cryptographic receipt binding a decision to the exact inputs it acted on. */
+function ProvenanceReceipt({ proposalId }: { proposalId: string }) {
+    const [data, setData] = useState<ProposalProvenance | null>(null);
+
+    useEffect(() => {
+        let live = true;
+        getProposalProvenance(proposalId)
+            .then((d) => live && setData(d))
+            .catch(() => live && setData(null));
+        return () => {
+            live = false;
+        };
+    }, [proposalId]);
+
+    if (!data?.bound || !data.receipt) return null;
+    const r = data.receipt;
+    const rows: [string, string][] = [
+        ["proposal content", hashShort(r.proposal_content_hash)],
+        ["engine thresholds", hashShort(r.engine_thresholds_digest)],
+        ["dataset fingerprint", hashShort(r.dataset_fingerprint)],
+    ];
+
+    return (
+        <div className="mt-2.5 rounded-[2px] border border-[var(--pt-border)] bg-[var(--pt-bg-deep)] px-3 py-2.5">
+            <div className="flex items-center gap-2 mb-2">
+                <span className="pt-num text-[8.5px] tracking-[0.16em] uppercase text-[var(--pt-text-faint)]">
+                    Decision provenance
+                </span>
+                {data.verified && (
+                    <span className="pt-num text-[8.5px] tracking-[0.12em] uppercase text-[var(--pt-green-bright)]">
+                        ✓ bound &amp; verified
+                    </span>
+                )}
+                <span className="ml-auto pt-num text-[9px] text-[var(--pt-text-faint)]">
+                    receipt {hashShort(r.receipt_hash)}
+                </span>
+            </div>
+            <div className="space-y-1">
+                {rows.map(([label, val]) => (
+                    <div key={label} className="flex items-center justify-between gap-3">
+                        <span className="pt-num text-[9px] text-[var(--pt-text-faint)] uppercase tracking-[0.08em]">
+                            {label}
+                        </span>
+                        <span className="pt-num text-[9.5px] text-[var(--pt-text-dim)] tabular-nums">{val}</span>
+                    </div>
+                ))}
+            </div>
+            <div className="pt-num text-[8.5px] text-[var(--pt-text-faint)] leading-relaxed mt-2 pt-1.5 border-t border-[var(--pt-border)]">
+                Bound to cycle {r.year} · equity {r.equity_before?.toFixed(4)} → {r.equity_after?.toFixed(4)}.
+                The receipt hash is folded into the audit chain — re-derived live and verified.
+            </div>
         </div>
     );
 }
@@ -234,14 +297,17 @@ export function ProposalCard({ proposal, onDecide }: ProposalCardProps) {
                         </div>
                     )
                 ) : (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-num text-[10px] text-[var(--pt-text-faint)]">
-                        <span>
-                            DECIDED {formatTimestamp(proposal.decided_at)}
-                            {proposal.decided_by ? ` BY ${proposal.decided_by.toUpperCase()}` : ""}
-                        </span>
-                        {proposal.decision_note && (
-                            <span className="text-[var(--pt-text-dim)]">“{proposal.decision_note}”</span>
-                        )}
+                    <div>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-num text-[10px] text-[var(--pt-text-faint)]">
+                            <span>
+                                DECIDED {formatTimestamp(proposal.decided_at)}
+                                {proposal.decided_by ? ` BY ${proposal.decided_by.toUpperCase()}` : ""}
+                            </span>
+                            {proposal.decision_note && (
+                                <span className="text-[var(--pt-text-dim)]">“{proposal.decision_note}”</span>
+                            )}
+                        </div>
+                        <ProvenanceReceipt proposalId={proposal.proposal_id} />
                     </div>
                 )}
             </div>

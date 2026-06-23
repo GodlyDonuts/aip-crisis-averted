@@ -99,6 +99,21 @@ def test_ledger_detects_one_byte_tamper(tmp_path, monkeypatch):
     assert v["broken_at"] == 2
 
 
+def test_decision_receipt_binds_and_verifies(tmp_path, monkeypatch):
+    monkeypatch.setattr(reallocation, "STATE_PATH", tmp_path / "s.json")
+    resp = reallocation.get_or_generate(year=2024, force=True)
+    pid = resp["proposals"][0]["proposal_id"]
+    reallocation.decide(pid, "approve", "sign-off", "analyst")
+    prov = reallocation.proposal_provenance(pid)
+    assert prov["bound"] is True
+    assert prov["verified"] is True
+    r = prov["receipt"]
+    assert all(r[k] for k in ("receipt_hash", "proposal_content_hash",
+                              "engine_thresholds_digest", "dataset_fingerprint"))
+    # The receipt hash is folded into the audit chain, which still verifies.
+    assert reallocation.verify_ledger()["valid"] is True
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

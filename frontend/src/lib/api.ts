@@ -439,6 +439,30 @@ export async function verifyLedger(): Promise<LedgerVerification> {
   return apiFetch("/api/reallocation/ledger/verify");
 }
 
+export interface DecisionReceipt {
+  proposal_content_hash: string;
+  engine_thresholds_digest: string;
+  dataset_fingerprint: string;
+  year: number | null;
+  equity_before: number | null;
+  equity_after: number | null;
+  receipt_hash: string;
+}
+
+export interface ProposalProvenance {
+  bound: boolean;
+  reason?: string;
+  decided_by?: string;
+  decided_at?: string;
+  status?: string;
+  receipt?: DecisionReceipt;
+  verified?: boolean;
+}
+
+export async function getProposalProvenance(proposalId: string): Promise<ProposalProvenance> {
+  return apiFetch(`/api/reallocation/proposals/${encodeURIComponent(proposalId)}/provenance`);
+}
+
 export async function getReallocationProposals(
   year?: number
 ): Promise<ReallocationProposalsResponse> {
