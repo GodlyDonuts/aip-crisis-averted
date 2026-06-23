@@ -66,6 +66,31 @@ def test_propose_query_does_not_trip_the_guardrail():
     assert r.get("guardrail") is None
 
 
+# --- multi-intent cross-domain chaining ------------------------------------
+
+def test_compound_query_chains_across_domains():
+    r = _run("if Hormuz and Bab-el-Mandeb close, which overlooked crises does "
+             "that hurt, and fund the worst?")
+    assert r["intent"] == "multi"
+    tools = [s["tool"] for s in r["steps"]]
+    # The full cross-domain pipeline runs in one turn.
+    assert tools == ["chokepointRisk", "simulateDisruption", "searchCrises", "proposeReallocations"]
+    # Later steps carry typed provenance from the step they consumed.
+    from_steps = {s["tool"]: s["input"].get("from_step") for s in r["steps"]}
+    assert from_steps["searchCrises"] == 2
+    assert from_steps["proposeReallocations"] == 3
+    # The chain is honest: it stages a real governed transfer (terminal Action).
+    pa = r["proposed_action"]
+    assert pa and pa["proposal_id"].startswith("RP-")
+    assert pa["requires_approval"] is True
+
+
+def test_simple_disruption_stays_single_intent():
+    r = _run("What happens if Hormuz and Bab-el-Mandeb both close?")
+    assert r["intent"] == "disruption"
+    assert [s["tool"] for s in r["steps"]] == ["chokepointRisk", "simulateDisruption"]
+
+
 def test_disruption_intent_runs_simulation():
     r = _run("What happens if Hormuz and Bab-el-Mandeb both close?")
     assert r["intent"] == "disruption"

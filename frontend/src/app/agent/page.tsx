@@ -97,8 +97,9 @@ function ObjectChip({ o, type, onLineage }: { o: AgentObject; type: string | nul
 }
 
 function StepCard({ step, year, onLineage }: { step: AgentStep; year: number; onLineage: (t: LineageTarget) => void }) {
+    const fromStep = step.input.from_step as number | undefined;
     const inputs = Object.entries(step.input).filter(
-        ([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)
+        ([k, v]) => k !== "from_step" && v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)
     );
     // Crisis and ResponsePlanAllocation objects are lineage-traceable.
     const traceable = step.object_type === "Crisis" || step.object_type === "ResponsePlanAllocation";
@@ -107,6 +108,11 @@ function StepCard({ step, year, onLineage }: { step: AgentStep; year: number; on
             <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[var(--pt-border)]">
                 <span className={`pt-tag ${KIND_TAG[step.kind]}`}>{KIND_LABEL[step.kind]}</span>
                 <span className="pt-num text-[12px] text-[var(--pt-text)] font-semibold">{step.tool}</span>
+                {fromStep != null && (
+                    <span className="pt-num text-[8.5px] tracking-[0.12em] uppercase px-1.5 py-[2px] rounded-[2px] border border-[var(--pt-blue)] text-[var(--pt-blue-bright)] bg-[var(--pt-blue-ghost)]">
+                        ← from step {fromStep}
+                    </span>
+                )}
                 <span className="ml-auto pt-num text-[9.5px] text-[var(--pt-text-faint)] tabular-nums">
                     {step.object_count} × {step.object_type ?? "object"}
                 </span>

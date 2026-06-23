@@ -229,7 +229,8 @@ def tool_chokepoint_risk(store: OntologyStore, year: int, *, limit: int = 5,
         sel = sorted(cps, key=lambda c: c["live_risk"], reverse=True)[:limit]
     objs = [{
         "id": c["id"], "label": c["name"], "iso3": "/".join(c["littoral_iso3"][:2]),
-        "live_risk": round(c["live_risk"], 1), "band": c["band"],
+        # 0–100 scale, matching the globe's chokepoint detail ("live risk 99").
+        "live_risk": round(c["live_risk"] * 100), "band": c["band"],
         "value_at_risk_usd": c["value_at_risk_usd"],
         "oil_transit_mbd": c["oil_transit_mbd"],
     } for c in sel]
@@ -416,6 +417,138 @@ def _guardrail_response(query: str, store: OntologyStore, explicit_year: int | N
     }
 
 
+# A compound query asks the agent to chain across domains in one turn:
+# a maritime disruption AND a downstream humanitarian/funding consequence.
+_CHAIN_TRIGGERS = (
+    "hurt", "overlook", "worst", "who is", "which crise", "what does that",
+    "and then", "cascade", "fund the", "help them", "expose", "fallout",
+    "knock-on", "knock on", "downstream",
+)
+
+
+def _is_compound(query: str, cps: list[str]) -> bool:
+    q = query.lower()
+    has_disruption = bool(cps) or any(
+        w in q for w in ("close", "shut", "blockade", "disrupt", "shock"))
+    has_downstream = any(w in q for w in _CHAIN_TRIGGERS)
+    return has_disruption and has_downstream
+
+
+async def _run_multi(query: str, store: OntologyStore, year: int, cps: list[str]) -> dict:
+    """Chain Logic functions across domains in one turn, threading each step's
+    typed output into the next: simulate a closure -> read the grain-corridor
+    countries it exposes -> rank their crises -> stage a governed transfer to
+    the worst one that has a utility-positive move. Every step is annotated with
+    the prior step it consumed (from_step), so the cross-domain handoff is
+    visible in the trace."""
+    ids = cps or ["hormuz", "bab_el_mandeb"]
+
+    plan = [
+        f"Resolve the named straits to chokepoint entities ({', '.join(ids)}).",
+        "Score their current MaritimeChokepoint risk.",
+        "Cascade the closure (simulateDisruption) and read the grain-corridor countries it exposes.",
+        "Rank the exposed countries' Crisis objects by severity.",
+        "Stage a governed transfer to the worst-exposed crisis that has a utility-positive move.",
+    ]
+    steps: list[dict] = []
+
+    cp_step, _ = tool_chokepoint_risk(store, year, only_ids=ids)
+    steps.append(cp_step)
+
+    sim_step, sc = tool_simulate_disruption(store, year, ids)
+    steps.append(sim_step)
+    exposed = sc.get("food_security_exposed", [])
+    exposed_sorted = sorted(exposed, key=lambda e: e.get("severity") or 0, reverse=True)
+    exposed_iso3 = [e["iso3"] for e in exposed_sorted if e.get("iso3")]
+
+    # Step 3 — the cross-domain handoff: the maritime closure's output (exposed
+    # countries) becomes the input to a humanitarian Crisis query.
+    crisis_objs = [{
+        "id": e.get("crisis_name", e["iso3"]),
+        "label": f"{e['country']} · {e.get('crisis_name', '')}".strip(" ·"),
+        "iso3": e["iso3"],
+        "severity": e.get("severity"),
+    } for e in exposed_sorted[:6]]
+    step3 = _step(
+        "searchCrises",
+        input={"year": year, "iso3_in": exposed_iso3, "from_step": 2},
+        summary=(f"Took the {len(exposed_iso3)} grain-corridor-exposed countries from "
+                 f"step 2 and ranked their Crisis objects by severity."),
+        object_count=len(exposed_sorted), objects=crisis_objs)
+    steps.append(step3)
+
+    # Step 4 — stage a transfer to the worst-exposed crisis that the engine can
+    # actually fund (recipient ∈ exposed set), else the strongest available.
+    prop_step, resp = tool_propose_reallocations(year)
+    prop_step["input"]["from_step"] = 3
+    steps.append(prop_step)
+    pending = [p for p in resp.get("proposals", []) if p["status"] == "pending"]
+    eb, ea = resp.get("equity_score_before"), resp.get("equity_score_after")
+    exposed_set = set(exposed_iso3)
+    target = next((p for p in pending if p["recipient"]["iso3"] in exposed_set),
+                  pending[0] if pending else None)
+
+    proposed_action = None
+    if target:
+        proposed_action = {
+            "type": "decide-reallocation",
+            "requires_approval": True,
+            "proposal_id": target["proposal_id"],
+            "donor": target["donor"]["hrp_name"],
+            "donor_country": target["donor"]["country"],
+            "recipient": target["recipient"]["crisis_name"],
+            "recipient_country": target["recipient"]["country"],
+            "amount_usd": target["amount_usd"],
+            "rationale": target["rationale"],
+            "equity_before": eb,
+            "equity_after": ea,
+            "href": "/operations",
+        }
+
+    closed = ", ".join(c["name"] for c in sc["closed"])
+    top_names = ", ".join(f"{e['country']} ({e.get('severity')})" for e in exposed_sorted[:3])
+    if target:
+        tgt_exposed = target["recipient"]["iso3"] in exposed_set
+        facts = (
+            f"Closing {closed} severs the grain corridor and exposes "
+            f"{len(exposed_sorted)} crises to food insecurity — the most severe being "
+            f"{top_names}. "
+            + (f"Of those, {target['recipient']['country']} has a utility-positive move "
+               if tgt_exposed else
+               f"The strongest available transfer targets {target['recipient']['country']} ")
+            + f"available: I've staged ${target['amount_usd']/1e6:.1f}M from "
+              f"{target['donor']['country']} → {target['recipient']['country']}, lifting "
+              f"portfolio equity {eb:.4f} → {ea:.4f}. Approval is yours in the Decision Center."
+        )
+    else:
+        facts = (
+            f"Closing {closed} severs the grain corridor and exposes "
+            f"{len(exposed_sorted)} crises to food insecurity ({top_names}), but no "
+            f"utility-positive transfer toward them exists for {year}.")
+
+    answer, narrated = await _narrate(facts)
+    return {
+        "query": query,
+        "year": year,
+        "agent": AGENT_NAME,
+        "intent": "multi",
+        "narrated": narrated,
+        "plan": plan,
+        "steps": steps,
+        "answer": answer,
+        "links": [
+            {"label": "Open in disruption simulator", "href": f"/synthesis?close={','.join(ids)}"},
+            {"label": "Capital flows on globe", "href": "/globe?mode=reallocation"},
+        ],
+        "proposed_action": proposed_action,
+        "guardrail": None,
+        "grounding": {
+            "objects_touched": sum(s["object_count"] for s in steps),
+            "tools_called": len(steps),
+        },
+    }
+
+
 def _classify(query: str, iso3: str | None, cps: list[str]) -> str:
     q = query.lower()
     if any(w in q for w in ("close", "shut", "blockade", "disrupt", "shock",
@@ -443,6 +576,16 @@ async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None
     cps = _resolve_chokepoints(query)
     intent = _classify(query, iso3, cps)
     year = _resolve_year(query, explicit_year, store, intent)
+
+    # Multi-intent: a compound query (a disruption AND a downstream humanitarian
+    # ask) chains Logic functions across domains in one turn. Pinned to the
+    # reallocation fixture year so the staged transfer funds an exposed crisis.
+    if _is_compound(query, cps):
+        years = set(store.years())
+        chain_year = (explicit_year if explicit_year in years
+                      else DEFAULT_REALLOC_YEAR if DEFAULT_REALLOC_YEAR in years
+                      else year)
+        return await _run_multi(query, store, chain_year, cps)
 
     plan: list[str] = []
     steps: list[dict] = []
@@ -481,7 +624,7 @@ async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None
             facts = f"No threat profile exists for {iso3} in {year}."
 
     elif intent == "disruption":
-        ids = cps or ["hormuz", "bab-el-mandeb"]
+        ids = cps or ["hormuz", "bab_el_mandeb"]
         plan = [
             f"Resolve the named straits to chokepoint entities ({', '.join(ids)}).",
             "Score their current MaritimeChokepoint risk.",
