@@ -290,6 +290,11 @@ function Turn({ turn, onLineage }: { turn: Turn; onLineage: (t: LineageTarget) =
                         <span className="pt-num text-[9px] text-[var(--pt-text-faint)] tabular-nums">
                             {r.grounding.tools_called} tools · {r.grounding.objects_touched} objects · {r.year}
                         </span>
+                        {r.context_used && (
+                            <span className="pt-num text-[8.5px] tracking-[0.1em] uppercase px-1.5 py-[2px] rounded-[2px] border border-[var(--pt-blue)] text-[var(--pt-blue-bright)] bg-[var(--pt-blue-ghost)]">
+                                ↺ context: {r.context_used.label}
+                            </span>
+                        )}
                     </div>
 
                     {/* plan / reasoning */}
@@ -374,6 +379,10 @@ export default function AgentPage() {
     const [lineage, setLineage] = useState<LineageTarget | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const nextId = useRef(0);
+    // Stable per-session id so follow-ups can carry coreference ("why is it…").
+    const sessionId = useRef<string>(
+        typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `s-${Date.now()}`
+    );
 
     useEffect(() => {
         getAgentConfig().then(setConfig).catch(() => setConfig(null));
@@ -390,7 +399,7 @@ export default function AgentPage() {
         const id = nextId.current++;
         setTurns((t) => [...t, { id, query, response: null, reveal: 0 }]);
         try {
-            const response = await runAgentQuery(query);
+            const response = await runAgentQuery(query, { sessionId: sessionId.current });
             setTurns((t) => t.map((x) => (x.id === id ? { ...x, response, reveal: 1 } : x)));
             // Stage the reveal: plan → each tool call → answer/action.
             const blocks = response.steps.length + 2;

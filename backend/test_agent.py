@@ -91,6 +91,28 @@ def test_simple_disruption_stays_single_intent():
     assert [s["tool"] for s in r["steps"]] == ["chokepointRisk", "simulateDisruption"]
 
 
+# --- conversational memory / coreference -----------------------------------
+
+def _run_sess(query: str, session_id: str, year: int = 2026) -> dict:
+    return asyncio.run(ag._run_agent(query, get_store(), year, session_id))
+
+
+def test_followup_resolves_pronoun_to_last_entity():
+    ag._SESSIONS.clear()
+    first = _run_sess("Assess the threat picture for Yemen", "sx")
+    assert first["intent"] == "assess"
+    # A pronoun-only follow-up carries the entity from the prior turn.
+    second = _run_sess("Why is it so high?", "sx")
+    assert second["context_used"] and second["context_used"]["label"] == "Yemen"
+    assert "Yemen" in second["answer"]
+
+
+def test_pronoun_without_session_history_does_not_resolve():
+    ag._SESSIONS.clear()
+    r = _run_sess("Why is it so high?", "blank")
+    assert r["context_used"] is None
+
+
 def test_disruption_intent_runs_simulation():
     r = _run("What happens if Hormuz and Bab-el-Mandeb both close?")
     assert r["intent"] == "disruption"

@@ -925,16 +925,20 @@ export interface AgentResponse {
   links: { label: string; href: string }[];
   proposed_action: AgentProposedAction | null;
   guardrail?: AgentGuardrail | null;
+  context_used?: { kind: string; label: string; from: string } | null;
   grounding: { objects_touched: number; tools_called: number };
 }
 
 export async function runAgentQuery(
   query: string,
-  year?: number
+  opts?: { year?: number; sessionId?: string }
 ): Promise<AgentResponse> {
+  const body: Record<string, unknown> = { query };
+  if (opts?.year != null) body.year = opts.year;
+  if (opts?.sessionId) body.session_id = opts.sessionId;
   return apiFetch("/api/agent/query", {
     method: "POST",
-    body: JSON.stringify(year != null ? { query, year } : { query }),
+    body: JSON.stringify(body),
   });
 }
 

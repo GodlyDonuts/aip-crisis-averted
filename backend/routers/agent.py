@@ -86,6 +86,23 @@ TOOL_CATALOG = [
 class AgentQuery(BaseModel):
     query: str = Field(min_length=1, max_length=400)
     year: int | None = None
+    session_id: str | None = None
+
+
+# In-memory conversational state per session: the last entity the analyst and
+# agent were discussing, so a follow-up that says "it" / "that country" / "there"
+# resolves to it. Deterministic and offline; fine to hold in process for a demo.
+_SESSIONS: dict[str, dict] = {}
+
+_COREF_TOKENS = (
+    " it", " its", " it's", " them", " they", " there", "that country",
+    "that one", "the same", "those straits", "that strait",
+)
+
+
+def _has_coreference(query: str) -> bool:
+    q = " " + query.lower()
+    return any(tok in q for tok in _COREF_TOKENS)
 
 
 # ---------------------------------------------------------------------------
@@ -410,6 +427,7 @@ def _guardrail_response(query: str, store: OntologyStore, explicit_year: int | N
         "links": [{"label": "Open the Decision Center", "href": "/operations"}],
         "proposed_action": None,
         "guardrail": guardrail,
+        "context_used": None,
         "grounding": {
             "objects_touched": sum(s["object_count"] for s in steps),
             "tools_called": len(steps),
@@ -542,6 +560,7 @@ async def _run_multi(query: str, store: OntologyStore, year: int, cps: list[str]
         ],
         "proposed_action": proposed_action,
         "guardrail": None,
+        "context_used": None,
         "grounding": {
             "objects_touched": sum(s["object_count"] for s in steps),
             "tools_called": len(steps),
@@ -566,7 +585,8 @@ def _classify(query: str, iso3: str | None, cps: list[str]) -> str:
     return "global"
 
 
-async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None) -> dict:
+async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None,
+                     session_id: str | None = None) -> dict:
     # Governance first: a request to approve/execute is refused before any
     # planning — the agent stages and explains Actions, but never applies them.
     if _detect_privileged_intent(query):
@@ -574,6 +594,21 @@ async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None
 
     iso3 = _resolve_iso3(query, store)
     cps = _resolve_chokepoints(query)
+
+    # Conversational coreference: a follow-up like "why is it so high?" carries
+    # no entity of its own — borrow the one from the last turn in this session.
+    context_used = None
+    sess = _SESSIONS.get(session_id) if session_id else None
+    if sess and _has_coreference(query):
+        if not iso3 and sess.get("iso3"):
+            iso3 = sess["iso3"]
+            context_used = {"kind": "country", "label": sess.get("country", iso3),
+                            "from": "previous turn"}
+        elif not cps and sess.get("cps"):
+            cps = list(sess["cps"])
+            context_used = {"kind": "chokepoints", "label": sess.get("cps_label", ", ".join(cps)),
+                            "from": "previous turn"}
+
     intent = _classify(query, iso3, cps)
     year = _resolve_year(query, explicit_year, store, intent)
 
@@ -747,6 +782,17 @@ async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None
 
     answer, narrated = await _narrate(facts)
     objects_touched = sum(s["object_count"] for s in steps)
+
+    # Remember what we were discussing so the next turn can say "it" / "there".
+    if session_id:
+        country = next((c.country for c in store.crises.values()
+                        if c.iso3.upper() == iso3), iso3) if iso3 else None
+        cps_label = ", ".join(
+            next((cp.name for cp in geo_intel.CHOKEPOINTS if cp.id == cid), cid)
+            for cid in cps) if cps else None
+        _SESSIONS[session_id] = {"iso3": iso3, "country": country, "cps": cps,
+                                 "cps_label": cps_label, "year": year}
+
     return {
         "query": query,
         "year": year,
@@ -759,6 +805,7 @@ async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None
         "links": links,
         "proposed_action": proposed_action,
         "guardrail": None,
+        "context_used": context_used,
         "grounding": {
             "objects_touched": objects_touched,
             "tools_called": len(steps),
@@ -806,4 +853,4 @@ def _resolve_year(query: str, explicit: int | None, store: OntologyStore,
 @router.post("/agent/query")
 async def agent_query(body: AgentQuery):
     store = get_store()
-    return await _run_agent(body.query, store, body.year)
+    return await _run_agent(body.query, store, body.year, body.session_id)
