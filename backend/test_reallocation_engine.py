@@ -30,6 +30,18 @@ def test_2024_fixture():
     assert top["amount_usd"] == 23_900_000.0
 
 
+def test_equity_lineage_recomputes_published_score():
+    from services import reallocation as rl
+    d = rl.equity_lineage(2024)
+    assert d["equity_before"] == 0.7616 and d["equity_after"] == 0.8056
+    # The score re-derived from the per-crisis terms equals the published one.
+    assert d["verified"] is True
+    assert d["affected_count"] == len(d["terms"]) >= 1
+    # Recipients gain, donors give up a little — both signs are present.
+    contribs = [t["contribution"] for t in d["terms"]]
+    assert any(c > 0 for c in contribs) and any(c < 0 for c in contribs)
+
+
 def test_every_year_is_utility_positive():
     store = get_store()
     for year in store.years():

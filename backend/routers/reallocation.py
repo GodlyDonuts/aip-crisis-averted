@@ -69,6 +69,13 @@ async def ledger_verify():
     return reallocation.verify_ledger()
 
 
+@router.get("/reallocation/equity-lineage")
+async def equity_lineage(year: int | None = None):
+    """Per-crisis decomposition of the portfolio equity lift, with the score
+    recomputed from its parts to prove it is reproducible."""
+    return reallocation.equity_lineage(year)
+
+
 @router.get("/reallocation/proposals/{proposal_id}/provenance")
 async def proposal_provenance(proposal_id: str):
     """The decision receipt binding an approval to the exact proposal content,

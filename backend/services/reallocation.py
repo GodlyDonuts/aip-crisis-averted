@@ -264,7 +264,57 @@ def generate_proposals(store: OntologyStore, year: int) -> dict:
         "generated_at": _now(),
         "equity_score_before": equity_before,
         "equity_score_after": equity_after,
+        "funding_delta": funding_delta,
         "proposals": proposals,
+    }
+
+
+def equity_lineage(year: int | None = None) -> dict:
+    """Decompose the portfolio equity lift into per-crisis contributions, and
+    recompute the published score from those parts to prove it is reproducible.
+
+    equity = Σ(severityᵢ × √coverageᵢ) ÷ Σ severityᵢ over the affected portfolio.
+    """
+    store = get_store()
+    y = year if year is not None else _default_year(store)
+    res = generate_proposals(store, y)
+    delta = res.get("funding_delta", {})
+    crises = store.crises_for_year(y)
+    cost = _median_cost_per_affected(crises)
+    affected = [c for c in crises if c.crisis_id in delta] or crises
+
+    sev_sum = sum((c.severity or 0.0) / 5.0 for c in affected if (c.severity or 0.0) > 0)
+    terms, rb, ra = [], 0.0, 0.0
+    for c in affected:
+        sev = (c.severity or 0.0) / 5.0
+        if sev <= 0:
+            continue
+        req = _estimated_requirement(c, cost)
+        cov_b = min(c.funding_usd / req, 1.0) if req > 0 else 0.0
+        cov_a = (min(max(c.funding_usd + delta.get(c.crisis_id, 0.0), 0.0) / req, 1.0)
+                 if req > 0 else 0.0)
+        weight = sev / sev_sum if sev_sum > 0 else 0.0
+        rb += weight * math.sqrt(cov_b)
+        ra += weight * math.sqrt(cov_a)
+        terms.append({
+            "crisis_id": c.crisis_id, "label": c.crisis_name, "iso3": c.iso3,
+            "severity": round(c.severity, 1) if c.severity else None,
+            "coverage_before": round(cov_b, 3), "coverage_after": round(cov_a, 3),
+            "net_delta_usd": round(delta.get(c.crisis_id, 0.0), 0),
+            "contribution": round(weight * (math.sqrt(cov_a) - math.sqrt(cov_b)), 4),
+        })
+    terms.sort(key=lambda t: abs(t["contribution"]), reverse=True)
+    eb, ea = res["equity_score_before"], res["equity_score_after"]
+    return {
+        "year": y,
+        "formula": "equity = Σ(severityᵢ × √coverageᵢ) ÷ Σ severityᵢ  ·  affected portfolio",
+        "equity_before": eb,
+        "equity_after": ea,
+        "delta": round(ea - eb, 4),
+        "affected_count": len(terms),
+        "terms": terms,
+        # The score recomputed from the per-crisis terms matches the published one.
+        "verified": abs(round(rb, 4) - eb) < 1e-3 and abs(round(ra, 4) - ea) < 1e-3,
     }
 
 

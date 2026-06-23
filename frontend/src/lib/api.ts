@@ -487,6 +487,33 @@ export async function getProposalPolicy(
   return apiFetch(`/api/reallocation/proposals/${encodeURIComponent(proposalId)}/policy?${params}`);
 }
 
+export interface EquityTerm {
+  crisis_id: string;
+  label: string;
+  iso3: string;
+  severity: number | null;
+  coverage_before: number;
+  coverage_after: number;
+  net_delta_usd: number;
+  contribution: number;
+}
+
+export interface EquityLineage {
+  year: number;
+  formula: string;
+  equity_before: number;
+  equity_after: number;
+  delta: number;
+  affected_count: number;
+  terms: EquityTerm[];
+  verified: boolean;
+}
+
+export async function getEquityLineage(year?: number): Promise<EquityLineage> {
+  const q = year != null ? `?year=${year}` : "";
+  return apiFetch(`/api/reallocation/equity-lineage${q}`);
+}
+
 export async function getReallocationProposals(
   year?: number
 ): Promise<ReallocationProposalsResponse> {

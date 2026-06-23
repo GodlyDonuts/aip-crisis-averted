@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import { CommandBar } from "@/components/console/CommandBar";
 import { LineagePanel, type LineageTarget } from "@/components/console/LineagePanel";
+import { EquityLineageDrawer } from "@/components/console/EquityLineageDrawer";
 
 // ── formatting ───────────────────────────────────────────────────────────
 
@@ -152,7 +153,7 @@ function StepCard({ step, year, onLineage }: { step: AgentStep; year: number; on
     );
 }
 
-function ActionCard({ a }: { a: AgentProposedAction }) {
+function ActionCard({ a, onEquity }: { a: AgentProposedAction; onEquity?: () => void }) {
     const delta =
         a.equity_before != null && a.equity_after != null
             ? `${a.equity_before.toFixed(4)} → ${a.equity_after.toFixed(4)}`
@@ -194,7 +195,17 @@ function ActionCard({ a }: { a: AgentProposedAction }) {
                 </div>
                 <div className="flex items-center gap-2 text-[11px]">
                     <span className="pt-label">Equity</span>
-                    <span className="pt-num text-[var(--pt-green-bright)] tabular-nums">{delta}</span>
+                    <button
+                        type="button"
+                        onClick={onEquity}
+                        disabled={!onEquity}
+                        title={onEquity ? "Decompose this score into its per-crisis terms" : undefined}
+                        className={`pt-num text-[var(--pt-green-bright)] tabular-nums rounded-[2px] px-1 -mx-1 ${
+                            onEquity ? "hover:bg-[var(--pt-green-ghost)] cursor-pointer underline decoration-dotted decoration-[var(--pt-green)] underline-offset-2" : ""
+                        }`}
+                    >
+                        {delta}
+                    </button>
                     <span className="text-[var(--pt-text-faint)]">· severity-weighted, strictly increasing</span>
                 </div>
                 <div className="text-[11.5px] text-[var(--pt-text-dim)] leading-relaxed border-l-2 border-[rgba(251,208,101,0.4)] pl-3">
@@ -261,7 +272,7 @@ interface Turn {
     reveal: number; // how many trace blocks are visible (staged)
 }
 
-function Turn({ turn, onLineage }: { turn: Turn; onLineage: (t: LineageTarget) => void }) {
+function Turn({ turn, onLineage, onEquity }: { turn: Turn; onLineage: (t: LineageTarget) => void; onEquity: (year: number) => void }) {
     const r = turn.response;
     return (
         <div className="space-y-4">
@@ -338,7 +349,7 @@ function Turn({ turn, onLineage }: { turn: Turn; onLineage: (t: LineageTarget) =
 
                     {/* governed action handoff */}
                     {turn.reveal >= r.steps.length + 2 && r.proposed_action && (
-                        <ActionCard a={r.proposed_action} />
+                        <ActionCard a={r.proposed_action} onEquity={() => onEquity(r.year)} />
                     )}
 
                     {/* governance guardrail — the agent refuses to execute */}
@@ -377,6 +388,7 @@ export default function AgentPage() {
     const [input, setInput] = useState("");
     const [busy, setBusy] = useState(false);
     const [lineage, setLineage] = useState<LineageTarget | null>(null);
+    const [equityYear, setEquityYear] = useState<number | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const nextId = useRef(0);
     // Stable per-session id so follow-ups can carry coreference ("why is it…").
@@ -476,7 +488,7 @@ export default function AgentPage() {
                                 </div>
                             )}
                             {turns.map((t) => (
-                                <Turn key={t.id} turn={t} onLineage={setLineage} />
+                                <Turn key={t.id} turn={t} onLineage={setLineage} onEquity={setEquityYear} />
                             ))}
                             {busy && (
                                 <div className="flex items-center gap-2 text-[11px] text-[var(--pt-text-faint)] pl-1">
@@ -557,6 +569,7 @@ export default function AgentPage() {
             </div>
 
             <LineagePanel target={lineage} onClose={() => setLineage(null)} />
+            <EquityLineageDrawer year={equityYear} onClose={() => setEquityYear(null)} />
         </div>
     );
 }
