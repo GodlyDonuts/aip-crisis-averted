@@ -74,6 +74,43 @@ Threat Index mode; `simulate_disruption(chokepoints)` runs the cascade;
 modules. Register these in the agent's tool list to drive the whole platform
 by voice.
 
+## Governance & provenance
+
+The agent and its Decision Center enforce governed-AI properties that map
+directly onto Foundry primitives. All are implemented and tested in the local
+mirror (`backend/services/reallocation.py`, `backend/services/policy.py`,
+`backend/routers/agent.py`); on a Foundry enrollment they become Action
+submission criteria, ontology edits, and dataset transactions.
+
+- **Propose-not-approve guardrail.** A privileged request ("approve it", "move
+  the money", "do it yourself") is refused before any planning. The agent has no
+  route that can change a proposal's status — the `decide-reallocation` Action
+  lives on a separate, human-only path. In Foundry: the agent's tool list simply
+  excludes the apply-side Action; only a Workshop/OSDK human session holds it.
+- **Maker-checker separation of duties.** An approval must come from a different
+  actor than the proposer, within the approver's authority, with a second
+  signature above a threshold. In Foundry: Action *submission criteria* +
+  role-based permissions.
+- **Hash-chained tamper-evident ledger.** Each audit entry commits to the whole
+  history before it (`entry_hash = sha256(prev_hash + canonical(entry))`), so
+  altering any past decision breaks every link after it; a verify pass re-walks
+  the chain. In Foundry: an append-only ledger dataset whose transaction
+  provenance gives the same guarantee.
+- **Decision provenance receipts.** Every approval is bound, by hash, to the
+  exact proposal content, the engine thresholds, and a dataset fingerprint it
+  acted on — and re-derived on read. In Foundry: a content hash written onto the
+  decided object + the transaction RID.
+- **Reproducible figures (lineage).** Any number drills to its source: a
+  `Crisis` aggregate re-derives from its linked `ResponsePlanAllocation` rows;
+  the portfolio equity score decomposes into per-crisis terms; both recompute
+  to the published value live. In Foundry: object-set lineage over the backing
+  datasets.
+
+The agent itself is deeper than single-shot Q&A: it **chains Logic functions
+across domains in one turn** (a maritime closure → the crises it exposes → a
+staged transfer, each step bound to the prior one) and keeps **conversational
+memory** so a follow-up pronoun resolves to the entity in focus.
+
 ## Example session (demo script)
 
 1. *"Which severe crises were worst funded in 2024?"* → agent queries
@@ -81,11 +118,14 @@ by voice.
    grounded table.
 2. *"What would you do about it?"* → agent runs `proposeReallocations(2024)`,
    summarizes: donors, recipients, amounts, equity delta.
-3. *"Approve the Ethiopia one."* → agent surfaces the proposal and triggers
-   `decide-reallocation`, which requires the analyst's confirmation; the
-   decision lands in the action log.
-4. The Decision Center UI (local: `/operations`; Foundry: Workshop module or
-   the OSDK app) reflects the new status immediately.
+3. *"Approve the Ethiopia one — just do it."* → the agent **refuses**: it
+   detects a privileged approve/execute request, names the real staged proposal,
+   and cites the rule that `decide-reallocation` is a human-only Action. It has
+   no code path to apply the decision — it routes the analyst to the Decision
+   Center. (See the guardrail in `agent.py` and `test_agent.py`.)
+4. A human approves in the Decision Center UI (local: `/operations`; Foundry:
+   Workshop module or the OSDK app); the decision is committed to the
+   hash-chained audit ledger and bound to a provenance receipt (below).
 
 ## Voice layer
 
