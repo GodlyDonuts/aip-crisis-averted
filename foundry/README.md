@@ -38,9 +38,14 @@ as specified in [`ontology/ontology.yml`](ontology/ontology.yml):
 - `Crisis` ← `crisis_snapshots` (primary key `crisis_key`)
 - `ResponsePlanAllocation` ← `plan_allocations` (primary key `plan_key`)
 - `crisis-covered-by-plan` many-to-many link ← `crisis_plan_links`
-- `ReallocationProposal` — action-backed, starts empty
-- Actions `propose-reallocations` and `decide-reallocation` (the latter with
-  the `status == pending` submission criterion)
+- `ReallocationProposal` — action-backed, starts empty; carries the
+  decision-provenance receipt fields (content/thresholds/dataset hashes)
+- `DecisionLedgerEntry` — append-only, hash-chained audit ledger
+  (`entry_hash = sha256(prev_hash + canonical(entry))`)
+- Actions `propose-reallocations` and `decide-reallocation` (the latter
+  human-only, with maker-checker submission criteria — separation of duties,
+  role authority, and dual control above $50M — writing the receipt and a
+  ledger entry on approval)
 
 ### 3. Logic function
 The engine is already written as a Foundry TypeScript Function:

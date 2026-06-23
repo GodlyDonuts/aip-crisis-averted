@@ -83,10 +83,11 @@ mirror (`backend/services/reallocation.py`, `backend/services/policy.py`,
 submission criteria, ontology edits, and dataset transactions.
 
 - **Propose-not-approve guardrail.** A privileged request ("approve it", "move
-  the money", "do it yourself") is refused before any planning. The agent has no
-  route that can change a proposal's status — the `decide-reallocation` Action
-  lives on a separate, human-only path. In Foundry: the agent's tool list simply
-  excludes the apply-side Action; only a Workshop/OSDK human session holds it.
+  the money", "do it yourself") is refused before any planning. The agent stages
+  and references the `decide-reallocation` Action but has no code path that
+  changes a proposal's status. In Foundry: the Action is registered
+  **user-confirmation-required**, so it can only complete in a human session
+  (Workshop/OSDK) — the agent surfaces it and hands off, never applies it.
 - **Maker-checker separation of duties.** An approval must come from a different
   actor than the proposer, within the approver's authority, with a second
   signature above a threshold. In Foundry: Action *submission criteria* +
