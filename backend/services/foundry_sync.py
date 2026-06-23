@@ -101,6 +101,7 @@ def _ledger_csv(proposals: dict[str, dict], audit: list[dict]) -> bytes:
     w = csv.writer(buf)
     w.writerow([
         "timestamp", "proposal_id", "action", "actor", "detail",
+        "prev_hash", "entry_hash",
         "amount_usd", "donor_plan_key", "donor_country",
         "recipient_crisis_id", "recipient_country", "recipient_severity",
     ])
@@ -111,6 +112,7 @@ def _ledger_csv(proposals: dict[str, dict], audit: list[dict]) -> bytes:
         w.writerow([
             e.get("timestamp"), e.get("proposal_id"), e.get("action"),
             e.get("actor"), e.get("detail"),
+            e.get("prev_hash"), e.get("entry_hash"),
             p.get("amount_usd"), donor.get("plan_key"), donor.get("country"),
             rec.get("crisis_id"), rec.get("country"), rec.get("severity"),
         ])

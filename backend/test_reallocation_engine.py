@@ -9,6 +9,9 @@ Run:  cd backend && python3 -m pytest test_reallocation_engine.py -q
   or: python3 test_reallocation_engine.py
 """
 
+import json
+
+from services import reallocation
 from services.ontology import get_store
 from services.reallocation import generate_proposals
 
@@ -54,6 +57,46 @@ def test_transfers_respect_bounds():
             assert p["amount_usd"] <= 0.15 * donor["funding_usd"] + 100_000  # rounding slack
             assert donor["iso3"] != p["recipient"]["iso3"]
             assert donor["max_linked_severity"] <= (p["recipient"]["severity"] or 0) - 0.5
+
+
+# --- hash-chained tamper-evident ledger (uses a temp state file) -----------
+
+def _build_chain(path, n=4):
+    state = {"audit": []}
+    for i in range(n):
+        reallocation._audit(state, f"RP-{i}", "proposed", "engine", f"event {i}")
+    path.write_text(json.dumps(state))
+    return state
+
+
+def test_ledger_links_genesis_then_prev_to_entry(tmp_path, monkeypatch):
+    monkeypatch.setattr(reallocation, "STATE_PATH", tmp_path / "s.json")
+    a = _build_chain(tmp_path / "s.json", 3)["audit"]
+    assert a[0]["prev_hash"] == reallocation.GENESIS_HASH
+    assert a[1]["prev_hash"] == a[0]["entry_hash"]
+    assert a[2]["prev_hash"] == a[1]["entry_hash"]
+
+
+def test_ledger_verifies_clean(tmp_path, monkeypatch):
+    p = tmp_path / "s.json"
+    monkeypatch.setattr(reallocation, "STATE_PATH", p)
+    _build_chain(p, 5)
+    v = reallocation.verify_ledger()
+    assert v["valid"] is True
+    assert v["broken_at"] is None
+    assert v["checked"] == 5
+
+
+def test_ledger_detects_one_byte_tamper(tmp_path, monkeypatch):
+    p = tmp_path / "s.json"
+    monkeypatch.setattr(reallocation, "STATE_PATH", p)
+    _build_chain(p, 5)
+    d = json.loads(p.read_text())
+    d["audit"][2]["detail"] += "."  # alter one past entry after the fact
+    p.write_text(json.dumps(d))
+    v = reallocation.verify_ledger()
+    assert v["valid"] is False
+    assert v["broken_at"] == 2
 
 
 if __name__ == "__main__":

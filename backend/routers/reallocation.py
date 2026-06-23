@@ -50,6 +50,13 @@ async def audit():
     return reallocation.audit_log()
 
 
+@router.get("/reallocation/ledger/verify")
+async def ledger_verify():
+    """Re-walk the hash-chained audit ledger and prove no entry was altered
+    after it was written (tamper-evidence)."""
+    return reallocation.verify_ledger()
+
+
 @router.get("/foundry/status")
 async def foundry_status():
     """Live Foundry link status for the console chrome and ledger panel."""

@@ -418,10 +418,25 @@ export interface AuditEvent {
   action: "proposed" | "approved" | "rejected";
   actor: string;
   detail: string;
+  prev_hash?: string;
+  entry_hash?: string;
 }
 
 export interface AuditResponse {
   events: AuditEvent[];
+}
+
+export interface LedgerVerification {
+  valid: boolean;
+  length: number;
+  checked: number;
+  head_hash: string;
+  broken_at: number | null;
+  algorithm: string;
+}
+
+export async function verifyLedger(): Promise<LedgerVerification> {
+  return apiFetch("/api/reallocation/ledger/verify");
 }
 
 export async function getReallocationProposals(

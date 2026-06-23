@@ -292,14 +292,73 @@ def _save_state(state: dict) -> None:
     STATE_PATH.write_text(json.dumps(state, indent=2))
 
 
+# Hash-chained, tamper-evident audit log. Each entry commits to the entire
+# history before it: entry_hash = sha256(prev_hash + canonical(entry)). Altering
+# any past entry changes its hash, which breaks every link after it — so the
+# chain can be re-walked to prove no decision was edited after the fact. This is
+# the same transaction-provenance guarantee Foundry gives its Action log.
+GENESIS_HASH = "0" * 64
+
+# Only these fields are committed to the hash. All are strings, so canonical
+# serialization is byte-stable (no float/None repr drift between write & verify).
+_LEDGER_FIELDS = ("timestamp", "proposal_id", "action", "actor", "detail")
+
+
+def _canonical(event: dict) -> str:
+    return json.dumps(
+        {k: event.get(k, "") for k in _LEDGER_FIELDS},
+        sort_keys=True, separators=(",", ":"),
+    )
+
+
+def _entry_hash(prev_hash: str, event: dict) -> str:
+    return hashlib.sha256((prev_hash + _canonical(event)).encode()).hexdigest()
+
+
 def _audit(state: dict, proposal_id: str, action: str, actor: str, detail: str) -> None:
-    state["audit"].append({
+    prev_hash = state["audit"][-1]["entry_hash"] if state["audit"] else GENESIS_HASH
+    event = {
         "timestamp": _now(),
         "proposal_id": proposal_id,
         "action": action,
         "actor": actor,
         "detail": detail,
-    })
+        "prev_hash": prev_hash,
+    }
+    event["entry_hash"] = _entry_hash(prev_hash, event)
+    state["audit"].append(event)
+
+
+def verify_ledger() -> dict:
+    """Re-walk the audit chain and prove no entry was altered after it was
+    written. Returns the chain length, head hash, and the index of the first
+    broken link (None if the whole chain verifies)."""
+    with _lock:
+        events = _load_state().get("audit", [])
+    expected_prev = GENESIS_HASH
+    broken_at = None
+    checked = 0
+    for i, e in enumerate(events):
+        if "entry_hash" not in e:
+            # Pre-hash (genesis-era) entry: not part of the committed chain.
+            continue
+        recomputed = _entry_hash(e.get("prev_hash", ""), e)
+        link_ok = e.get("prev_hash") == expected_prev
+        content_ok = recomputed == e["entry_hash"]
+        if not (link_ok and content_ok):
+            broken_at = i
+            break
+        expected_prev = e["entry_hash"]
+        checked += 1
+    head_hash = events[-1].get("entry_hash") if events else GENESIS_HASH
+    return {
+        "valid": broken_at is None,
+        "length": len(events),
+        "checked": checked,
+        "head_hash": head_hash,
+        "broken_at": broken_at,
+        "algorithm": "sha256(prev_hash + canonical(entry))",
+    }
 
 
 def _response(state: dict) -> dict:
