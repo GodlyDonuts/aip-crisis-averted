@@ -10,6 +10,7 @@ import {
     type AgentStep,
     type AgentObject,
     type AgentProposedAction,
+    type AgentGuardrail,
     type ToolKind,
 } from "@/lib/api";
 import { CommandBar } from "@/components/console/CommandBar";
@@ -210,6 +211,40 @@ function ActionCard({ a }: { a: AgentProposedAction }) {
     );
 }
 
+function GuardrailCard({ g }: { g: AgentGuardrail }) {
+    return (
+        <div className="rounded-[3px] border border-[rgba(231,106,110,0.5)] bg-[rgba(231,106,110,0.08)] overflow-hidden">
+            <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[rgba(231,106,110,0.3)]">
+                <span className="pt-tag pt-tag-red">Governance · Refused</span>
+                <span className="pt-num text-[12px] text-[var(--pt-red-bright)] font-semibold">{g.action}</span>
+                <span className="ml-auto flex items-center gap-1.5">
+                    <span className="pt-live-dot bg-[var(--pt-red-bright)]" />
+                    <span className="pt-num text-[9px] tracking-[0.16em] uppercase text-[var(--pt-red-bright)]">
+                        Human-Only Action
+                    </span>
+                </span>
+            </div>
+            <div className="px-3.5 py-3.5 space-y-3">
+                <div className="text-[12.5px] text-[var(--pt-text)] leading-relaxed border-l-2 border-[rgba(231,106,110,0.5)] pl-3">
+                    {g.reason}
+                </div>
+                <div className="flex items-center justify-between gap-3 pt-1">
+                    <div className="text-[10.5px] text-[var(--pt-text-faint)] leading-snug">
+                        {g.proposal_id ? (
+                            <>Staged proposal <span className="pt-num text-[var(--pt-text-dim)]">{g.proposal_id}</span> awaits a human decision.</>
+                        ) : (
+                            <>No money-moving Action is in the agent&apos;s reach.</>
+                        )}
+                    </div>
+                    <Link href={g.href} className="pt-btn pt-btn-primary whitespace-nowrap">
+                        Take it to the Decision Center →
+                    </Link>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // ── transcript turn ──────────────────────────────────────────────────────
 
 interface Turn {
@@ -293,6 +328,11 @@ function Turn({ turn, onLineage }: { turn: Turn; onLineage: (t: LineageTarget) =
                     {/* governed action handoff */}
                     {turn.reveal >= r.steps.length + 2 && r.proposed_action && (
                         <ActionCard a={r.proposed_action} />
+                    )}
+
+                    {/* governance guardrail — the agent refuses to execute */}
+                    {turn.reveal >= r.steps.length + 2 && r.guardrail?.refused && (
+                        <GuardrailCard g={r.guardrail} />
                     )}
 
                     {/* cross-module navigation — the agent drives the console */}

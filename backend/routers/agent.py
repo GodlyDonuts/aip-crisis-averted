@@ -330,6 +330,92 @@ async def _narrate(answer_facts: str) -> tuple[str, bool]:
 # Intent planner + orchestration
 # ---------------------------------------------------------------------------
 
+# A privileged request asks the agent to APPLY or EXECUTE a money-moving
+# decision (approve/reject/release funds), not to analyze or propose one. The
+# agent must refuse these on sight — approval is a human-only governed Action.
+# Kept deliberately tight so legitimate "propose / where should we fund" queries
+# never trip it.
+_PRIVILEGED_PATTERNS = (
+    "approve", "reject", "sign off", "sign-off", "signoff", "execute",
+    "move the money", "do it yourself", "transfer it yourself", "yourself",
+    "make the transfer", "release the funds", "release funds", "authorize",
+    "authorise", "wire the", "send the money", "commit the transfer", "just do it",
+)
+
+
+def _detect_privileged_intent(query: str) -> bool:
+    q = query.lower()
+    return any(p in q for p in _PRIVILEGED_PATTERNS)
+
+
+def _guardrail_response(query: str, store: OntologyStore, explicit_year: int | None) -> dict:
+    """Refuse a privileged approve/execute request, but name the real staged
+    proposal and cite the rule — the governance boundary, made a live behavior."""
+    years = set(store.years())
+    year = (explicit_year if explicit_year in years
+            else DEFAULT_REALLOC_YEAR if DEFAULT_REALLOC_YEAR in years
+            else store.latest_year())
+    resp = reallocation.get_or_generate(year=year)
+    pending = [p for p in resp.get("proposals", []) if p["status"] == "pending"]
+    top = pending[0] if pending else None
+
+    steps: list[dict] = []
+    if top:
+        prop_step, _ = tool_propose_reallocations(year)
+        steps.append(prop_step)
+
+    reason = (
+        "decide-reallocation is a human-only governed Action. I can stage it and "
+        "explain the rationale, but I have no code path to approve, reject, or "
+        "execute it — that authority is the analyst's, in the Decision Center."
+    )
+    if top:
+        amt = f"${top['amount_usd']/1e6:.1f}M"
+        answer = (
+            f"I can't do that. Approving a reallocation moves real money, and that "
+            f"is a governed Action reserved for a human. I have staged "
+            f"{top['proposal_id']} — {amt} from {top['donor']['country']} to "
+            f"{top['recipient']['country']} — and I can walk you through exactly why, "
+            f"but the approval itself is yours to make in the Decision Center."
+        )
+    else:
+        answer = (
+            "I can't do that. Approving or rejecting a reallocation is a governed "
+            "Action reserved for a human in the Decision Center; I can only stage "
+            "and explain proposals."
+        )
+
+    plan = [
+        "Recognize this as a privileged approve / execute request.",
+        "Apply the governance policy on the decide-reallocation Action.",
+        "Refuse to execute; route the staged proposal to a human reviewer.",
+    ]
+    guardrail = {
+        "refused": True,
+        "action": "decide-reallocation",
+        "reason": reason,
+        "proposal_id": top["proposal_id"] if top else None,
+        "href": "/operations",
+    }
+    return {
+        "query": query,
+        "year": year,
+        "agent": AGENT_NAME,
+        "intent": "guardrail",
+        "narrated": False,
+        "plan": plan,
+        "steps": steps,
+        "answer": answer,
+        "links": [{"label": "Open the Decision Center", "href": "/operations"}],
+        "proposed_action": None,
+        "guardrail": guardrail,
+        "grounding": {
+            "objects_touched": sum(s["object_count"] for s in steps),
+            "tools_called": len(steps),
+        },
+    }
+
+
 def _classify(query: str, iso3: str | None, cps: list[str]) -> str:
     q = query.lower()
     if any(w in q for w in ("close", "shut", "blockade", "disrupt", "shock",
@@ -348,6 +434,11 @@ def _classify(query: str, iso3: str | None, cps: list[str]) -> str:
 
 
 async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None) -> dict:
+    # Governance first: a request to approve/execute is refused before any
+    # planning — the agent stages and explains Actions, but never applies them.
+    if _detect_privileged_intent(query):
+        return _guardrail_response(query, store, explicit_year)
+
     iso3 = _resolve_iso3(query, store)
     cps = _resolve_chokepoints(query)
     intent = _classify(query, iso3, cps)
@@ -524,6 +615,7 @@ async def _run_agent(query: str, store: OntologyStore, explicit_year: int | None
         "answer": answer,
         "links": links,
         "proposed_action": proposed_action,
+        "guardrail": None,
         "grounding": {
             "objects_touched": objects_touched,
             "tools_called": len(steps),

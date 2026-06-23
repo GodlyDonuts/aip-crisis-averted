@@ -881,6 +881,14 @@ export interface AgentProposedAction {
   href: string;
 }
 
+export interface AgentGuardrail {
+  refused: boolean;
+  action: string;
+  reason: string;
+  proposal_id: string | null;
+  href: string;
+}
+
 export interface AgentResponse {
   query: string;
   year: number;
@@ -892,6 +900,7 @@ export interface AgentResponse {
   answer: string;
   links: { label: string; href: string }[];
   proposed_action: AgentProposedAction | null;
+  guardrail?: AgentGuardrail | null;
   grounding: { objects_touched: number; tools_called: number };
 }
 

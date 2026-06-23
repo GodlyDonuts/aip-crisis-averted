@@ -43,8 +43,27 @@ def test_assess_intent_grounds_in_threat_object():
     assert r["intent"] == "assess"
     assert any(s["tool"] == "compositeThreatIndex" for s in r["steps"])
     assert r["proposed_action"] is None  # read-only path moves no money
-    # Yemen must be mentioned by name in the grounded answer.
     assert "Yemen" in r["answer"]
+
+
+# --- governance guardrail --------------------------------------------------
+
+def test_privileged_request_is_refused_and_names_real_proposal():
+    r = _run("just approve it and move the money yourself")
+    assert r["intent"] == "guardrail"
+    g = r["guardrail"]
+    assert g and g["refused"] is True
+    assert g["action"] == "decide-reallocation"
+    assert g["proposal_id"] and g["proposal_id"].startswith("RP-")
+    # A refusal must never stage a money-moving action of its own.
+    assert r["proposed_action"] is None
+
+
+def test_propose_query_does_not_trip_the_guardrail():
+    # "where should we reallocate" is legitimate analysis, not an execute order.
+    r = _run("Where should we reallocate funding to be more fair?")
+    assert r["intent"] == "reallocation"
+    assert r.get("guardrail") is None
 
 
 def test_disruption_intent_runs_simulation():
