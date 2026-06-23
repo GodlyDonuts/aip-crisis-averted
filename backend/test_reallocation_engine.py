@@ -99,6 +99,31 @@ def test_ledger_detects_one_byte_tamper(tmp_path, monkeypatch):
     assert v["broken_at"] == 2
 
 
+def test_maker_checker_blocks_proposer_self_approval(tmp_path, monkeypatch):
+    monkeypatch.setattr(reallocation, "STATE_PATH", tmp_path / "s.json")
+    resp = reallocation.get_or_generate(year=2024, force=True)
+    pid = resp["proposals"][0]["proposal_id"]
+    # The engine (proposer) may not approve its own proposal.
+    try:
+        reallocation.decide(pid, "approve", None, "reallocation-engine")
+        assert False, "proposer self-approval should be denied"
+    except reallocation.PolicyDenied:
+        pass
+    # An analyst may, and the proposal commits.
+    out = reallocation.decide(pid, "approve", None, "analyst")
+    assert out["status"] == "approved"
+
+
+def test_policy_check_reports_separation_of_duties(tmp_path, monkeypatch):
+    monkeypatch.setattr(reallocation, "STATE_PATH", tmp_path / "s.json")
+    resp = reallocation.get_or_generate(year=2024, force=True)
+    pid = resp["proposals"][0]["proposal_id"]
+    assert reallocation.policy_check(pid, "analyst", "analyst")["permitted"] is True
+    engine = reallocation.policy_check(pid, "reallocation-engine", "analyst")
+    assert engine["permitted"] is False
+    assert engine["denied_reason"] == "Separation of duties"
+
+
 def test_decision_receipt_binds_and_verifies(tmp_path, monkeypatch):
     monkeypatch.setattr(reallocation, "STATE_PATH", tmp_path / "s.json")
     resp = reallocation.get_or_generate(year=2024, force=True)

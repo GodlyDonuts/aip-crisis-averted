@@ -3,8 +3,10 @@
 import React, { useEffect, useState } from "react";
 import {
     getProposalProvenance,
+    getProposalPolicy,
     type ReallocationProposal,
     type ProposalProvenance,
+    type PolicyVerdict,
 } from "@/lib/api";
 import { SeverityBadge } from "./SeverityBadge";
 import {
@@ -101,6 +103,56 @@ function ProvenanceReceipt({ proposalId }: { proposalId: string }) {
             <div className="pt-num text-[8.5px] text-[var(--pt-text-faint)] leading-relaxed mt-2 pt-1.5 border-t border-[var(--pt-border)]">
                 Bound to cycle {r.year} · equity {r.equity_before?.toFixed(4)} → {r.equity_after?.toFixed(4)}.
                 The receipt hash is folded into the audit chain — re-derived live and verified.
+            </div>
+        </div>
+    );
+}
+
+/** Maker-checker policy gate shown on a pending proposal (read-only). */
+function PolicyBar({ proposalId }: { proposalId: string }) {
+    const [v, setV] = useState<PolicyVerdict | null>(null);
+
+    useEffect(() => {
+        let live = true;
+        getProposalPolicy(proposalId, "analyst", "analyst")
+            .then((d) => live && setV(d))
+            .catch(() => live && setV(null));
+        return () => {
+            live = false;
+        };
+    }, [proposalId]);
+
+    if (!v) return null;
+    return (
+        <div className="mb-2.5 rounded-[2px] border border-[var(--pt-border)] bg-[var(--pt-bg-deep)] px-3 py-2">
+            <div className="flex items-center gap-2 mb-1.5">
+                <span className="pt-num text-[8.5px] tracking-[0.16em] uppercase text-[var(--pt-text-faint)]">
+                    Separation of duties
+                </span>
+                <span
+                    className={`pt-num text-[8.5px] tracking-[0.12em] uppercase ${
+                        v.permitted ? "text-[var(--pt-green-bright)]" : "text-[var(--pt-red-bright)]"
+                    }`}
+                >
+                    {v.permitted ? "✓ Analyst may approve" : `✕ ${v.denied_reason}`}
+                </span>
+            </div>
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+                {v.checks.map((c) => (
+                    <span
+                        key={c.name}
+                        title={c.detail}
+                        className="pt-num text-[9px] text-[var(--pt-text-dim)]"
+                    >
+                        <span className={c.ok ? "text-[var(--pt-green-bright)]" : "text-[var(--pt-red-bright)]"}>
+                            {c.ok ? "✓" : "✕"}
+                        </span>{" "}
+                        {c.name}
+                    </span>
+                ))}
+                <span className="pt-num text-[9px] text-[var(--pt-text-faint)]">
+                    · proposer (engine) barred from self-approval
+                </span>
             </div>
         </div>
     );
@@ -284,16 +336,19 @@ export function ProposalCard({ proposal, onDecide }: ProposalCardProps) {
                             </div>
                         </div>
                     ) : (
-                        <div className="flex items-center gap-2">
-                            <button onClick={() => setConfirming("approve")} className="pt-btn pt-btn-success">
-                                ✓ Approve
-                            </button>
-                            <button onClick={() => setConfirming("reject")} className="pt-btn pt-btn-danger">
-                                ✕ Reject
-                            </button>
-                            <span className="ml-auto pt-num text-[9.5px] text-[var(--pt-text-faint)]">
-                                CREATED {formatTimestamp(proposal.created_at)}
-                            </span>
+                        <div>
+                            <PolicyBar proposalId={proposal.proposal_id} />
+                            <div className="flex items-center gap-2">
+                                <button onClick={() => setConfirming("approve")} className="pt-btn pt-btn-success">
+                                    ✓ Approve
+                                </button>
+                                <button onClick={() => setConfirming("reject")} className="pt-btn pt-btn-danger">
+                                    ✕ Reject
+                                </button>
+                                <span className="ml-auto pt-num text-[9.5px] text-[var(--pt-text-faint)]">
+                                    CREATED {formatTimestamp(proposal.created_at)}
+                                </span>
+                            </div>
                         </div>
                     )
                 ) : (

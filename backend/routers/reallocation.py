@@ -17,6 +17,7 @@ class DecisionRequest(BaseModel):
     decision: str = Field(pattern="^(approve|reject)$")
     note: str | None = None
     reviewer: str | None = None
+    role: str = "analyst"
 
 
 @router.get("/reallocation/proposals")
@@ -38,11 +39,22 @@ async def regenerate(year: int | None = None):
 @router.post("/reallocation/proposals/{proposal_id}/decision")
 async def decide(proposal_id: str, body: DecisionRequest):
     try:
-        return reallocation.decide(proposal_id, body.decision, body.note, body.reviewer)
+        return reallocation.decide(proposal_id, body.decision, body.note, body.reviewer, body.role)
     except KeyError:
         raise HTTPException(status_code=404, detail=f"Unknown proposal {proposal_id}")
+    except reallocation.PolicyDenied as e:
+        raise HTTPException(status_code=403, detail=f"Separation of duties: {e}")
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
+
+
+@router.get("/reallocation/proposals/{proposal_id}/policy")
+async def proposal_policy(proposal_id: str, actor: str = "analyst", role: str = "analyst"):
+    """Maker-checker verdict for a given actor/role approving this proposal."""
+    try:
+        return reallocation.policy_check(proposal_id, actor, role)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f"Unknown proposal {proposal_id}")
 
 
 @router.get("/reallocation/audit")

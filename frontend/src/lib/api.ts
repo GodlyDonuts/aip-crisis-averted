@@ -463,6 +463,30 @@ export async function getProposalProvenance(proposalId: string): Promise<Proposa
   return apiFetch(`/api/reallocation/proposals/${encodeURIComponent(proposalId)}/provenance`);
 }
 
+export interface PolicyCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface PolicyVerdict {
+  permitted: boolean;
+  actor: string;
+  role: string;
+  amount_usd: number;
+  checks: PolicyCheck[];
+  denied_reason: string | null;
+}
+
+export async function getProposalPolicy(
+  proposalId: string,
+  actor = "analyst",
+  role = "analyst"
+): Promise<PolicyVerdict> {
+  const params = new URLSearchParams({ actor, role });
+  return apiFetch(`/api/reallocation/proposals/${encodeURIComponent(proposalId)}/policy?${params}`);
+}
+
 export async function getReallocationProposals(
   year?: number
 ): Promise<ReallocationProposalsResponse> {

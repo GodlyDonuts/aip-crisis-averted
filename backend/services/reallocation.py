@@ -503,8 +503,25 @@ def get_or_generate(year: int | None = None, force: bool = False) -> dict:
         return _response(state)
 
 
-def decide(proposal_id: str, decision: str, note: str | None, reviewer: str | None) -> dict:
-    """Apply a human decision to a proposal. Raises KeyError / ValueError."""
+def policy_check(proposal_id: str, actor: str = "analyst", role: str = "analyst") -> dict:
+    """Evaluate the maker-checker policy for one actor approving one proposal."""
+    from services import policy
+    with _lock:
+        proposal = _load_state()["proposals"].get(proposal_id)
+        if proposal is None:
+            raise KeyError(proposal_id)
+        return policy.evaluate(proposal, actor, role)
+
+
+class PolicyDenied(Exception):
+    """A decision was blocked by the separation-of-duties policy."""
+
+
+def decide(proposal_id: str, decision: str, note: str | None, reviewer: str | None,
+           role: str = "analyst") -> dict:
+    """Apply a human decision to a proposal. Raises KeyError / ValueError /
+    PolicyDenied (maker-checker)."""
+    from services import policy
     with _lock:
         state = _load_state()
         proposal = state["proposals"].get(proposal_id)
@@ -514,6 +531,15 @@ def decide(proposal_id: str, decision: str, note: str | None, reviewer: str | No
             raise ValueError(f"Proposal already {proposal['status']}")
 
         actor = reviewer or "analyst"
+
+        # Maker-checker gate: the proposer cannot approve, the actor must be
+        # within authority, and large transfers need a second signature.
+        prior = tuple(p.get("decided_by") for p in state["proposals"].values()
+                      if p.get("status") == "approved" and p.get("decided_by"))
+        verdict = policy.evaluate(proposal, actor, role, prior)
+        if not verdict["permitted"]:
+            raise PolicyDenied(verdict["denied_reason"] or "Policy denied")
+        proposal["approved_role"] = role
         proposal["status"] = "approved" if decision == "approve" else "rejected"
         proposal["decided_at"] = _now()
         proposal["decided_by"] = actor
