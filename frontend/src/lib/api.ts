@@ -889,3 +889,58 @@ export async function runAgentQuery(
     body: JSON.stringify(year != null ? { query, year } : { query }),
   });
 }
+
+// ── ontology lineage ───────────────────────────────────────────────────────
+
+export interface LineageDerivation {
+  field: string;
+  value: number | boolean | null;
+  kind: "ingested" | "aggregation" | "derived";
+  formula: string;
+  source_column?: string;
+  depends_on?: string[];
+}
+
+export interface LineageUpstream {
+  object_type: string;
+  primary_key: string;
+  label: string;
+  hrp_code?: string;
+  requirements_usd?: number;
+  funding_usd?: number;
+  percent_funding?: number | null;
+  severity?: number | null;
+}
+
+export interface LineageResponse {
+  object_type: string;
+  primary_key: string;
+  label: string;
+  object: Record<string, unknown>;
+  derivations: LineageDerivation[];
+  verification?: {
+    recomputed_requirements_usd: number;
+    recomputed_funding_usd: number;
+    published_requirements_usd: number;
+    published_funding_usd: number;
+    matches: boolean;
+    method: string;
+  };
+  link: { name: string; kind: string; traversed: number };
+  upstream: LineageUpstream[];
+  source: {
+    dataset: string;
+    rows_contributing: number;
+    providers: { signal: string; provider: string; column: string }[];
+    note: string;
+  };
+}
+
+export async function getLineage(
+  type: string,
+  id: string,
+  year: number
+): Promise<LineageResponse> {
+  const params = new URLSearchParams({ type, id, year: String(year) });
+  return apiFetch(`/api/ontology/lineage?${params}`);
+}

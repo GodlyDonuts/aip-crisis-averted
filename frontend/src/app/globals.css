@@ -560,6 +560,23 @@ body {
   border-radius: 1px;
 }
 
+/* Lineage drawer slide-in */
+@keyframes pt-lineage-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.pt-lineage-in {
+  animation: pt-lineage-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* Blinking live-status dot */
 @keyframes pt-blink {
 

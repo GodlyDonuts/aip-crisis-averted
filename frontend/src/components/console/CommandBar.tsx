@@ -119,7 +119,7 @@ export function CommandBar({ active, overlay = false }: CommandBarProps) {
             <div className="h-[20px] flex items-center justify-center gap-3 bg-[var(--pt-bg-deep)] border-b border-[var(--pt-border)]">
                 <span className="h-px w-10 bg-[var(--pt-blue)]" />
                 <span className="pt-num text-[8.5px] tracking-[0.3em] uppercase text-[var(--pt-text-faint)]">
-                    Demonstration environment · Data: ACAPS / OCHA HPC / HDX / World Bank · Local ontology mirror
+                    Demonstration environment · Data: ACAPS / OCHA HPC / HDX / World Bank / Wikipedia · Local ontology mirror
                 </span>
                 <span className="h-px w-10 bg-[var(--pt-blue)]" />
             </div>

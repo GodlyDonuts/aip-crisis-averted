@@ -13,6 +13,7 @@ import {
     type ToolKind,
 } from "@/lib/api";
 import { CommandBar } from "@/components/console/CommandBar";
+import { LineagePanel, type LineageTarget } from "@/components/console/LineagePanel";
 
 // ── formatting ───────────────────────────────────────────────────────────
 
@@ -65,23 +66,41 @@ function TypeBadge({ t }: { t: string | null }) {
     );
 }
 
-function ObjectChip({ o, type }: { o: AgentObject; type: string | null }) {
+function ObjectChip({ o, type, onLineage }: { o: AgentObject; type: string | null; onLineage?: () => void }) {
     const metric = chipMetric(o);
+    const clickable = !!onLineage;
     return (
-        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-[2px] border border-[var(--pt-border)] bg-[var(--pt-bg-deep)] min-w-0">
+        <button
+            type="button"
+            onClick={onLineage}
+            disabled={!clickable}
+            title={clickable ? "Trace this number to its source" : undefined}
+            className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-[2px] border bg-[var(--pt-bg-deep)] min-w-0 text-left transition-colors ${
+                clickable
+                    ? "border-[var(--pt-border)] hover:border-[var(--pt-blue)] hover:bg-[var(--pt-blue-ghost)] cursor-pointer"
+                    : "border-[var(--pt-border)] cursor-default"
+            }`}
+        >
             <TypeBadge t={type} />
             <span className="text-[11px] text-[var(--pt-text)] truncate max-w-[180px]">{o.label}</span>
             {metric && (
                 <span className="pt-num text-[9.5px] text-[var(--pt-text-faint)] whitespace-nowrap">{metric}</span>
             )}
-        </div>
+            {clickable && (
+                <span className="pt-num text-[8px] tracking-[0.1em] uppercase text-[var(--pt-text-faint)] opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
+                    lineage →
+                </span>
+            )}
+        </button>
     );
 }
 
-function StepCard({ step }: { step: AgentStep }) {
+function StepCard({ step, year, onLineage }: { step: AgentStep; year: number; onLineage: (t: LineageTarget) => void }) {
     const inputs = Object.entries(step.input).filter(
         ([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)
     );
+    // Crisis and ResponsePlanAllocation objects are lineage-traceable.
+    const traceable = step.object_type === "Crisis" || step.object_type === "ResponsePlanAllocation";
     return (
         <div className="pt-panel">
             <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[var(--pt-border)]">
@@ -108,7 +127,16 @@ function StepCard({ step }: { step: AgentStep }) {
                 {step.objects.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-1">
                         {step.objects.map((o, i) => (
-                            <ObjectChip key={`${o.id}-${i}`} o={o} type={step.object_type} />
+                            <ObjectChip
+                                key={`${o.id}-${i}`}
+                                o={o}
+                                type={step.object_type}
+                                onLineage={
+                                    traceable && step.object_type
+                                        ? () => onLineage({ type: step.object_type as string, id: o.id, year, label: o.label })
+                                        : undefined
+                                }
+                            />
                         ))}
                     </div>
                 )}
@@ -192,7 +220,7 @@ interface Turn {
     reveal: number; // how many trace blocks are visible (staged)
 }
 
-function Turn({ turn }: { turn: Turn }) {
+function Turn({ turn, onLineage }: { turn: Turn; onLineage: (t: LineageTarget) => void }) {
     const r = turn.response;
     return (
         <div className="space-y-4">
@@ -242,7 +270,9 @@ function Turn({ turn }: { turn: Turn }) {
 
                     {/* tool-call trace */}
                     {r.steps.map((step, i) =>
-                        turn.reveal >= i + 2 ? <StepCard key={i} step={step} /> : null
+                        turn.reveal >= i + 2 ? (
+                            <StepCard key={i} step={step} year={r.year} onLineage={onLineage} />
+                        ) : null
                     )}
 
                     {/* grounded answer */}
@@ -295,6 +325,7 @@ export default function AgentPage() {
     const [turns, setTurns] = useState<Turn[]>([]);
     const [input, setInput] = useState("");
     const [busy, setBusy] = useState(false);
+    const [lineage, setLineage] = useState<LineageTarget | null>(null);
     const scrollRef = useRef<HTMLDivElement>(null);
     const nextId = useRef(0);
 
@@ -390,7 +421,7 @@ export default function AgentPage() {
                                 </div>
                             )}
                             {turns.map((t) => (
-                                <Turn key={t.id} turn={t} />
+                                <Turn key={t.id} turn={t} onLineage={setLineage} />
                             ))}
                             {busy && (
                                 <div className="flex items-center gap-2 text-[11px] text-[var(--pt-text-faint)] pl-1">
@@ -469,6 +500,8 @@ export default function AgentPage() {
                     </div>
                 </aside>
             </div>
+
+            <LineagePanel target={lineage} onClose={() => setLineage(null)} />
         </div>
     );
 }
