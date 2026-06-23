@@ -78,7 +78,37 @@ objectTypes:
       created_at:        { type: timestamp }
       decided_at:        { type: timestamp }
       decided_by:        { type: string }
+      approved_role:     { type: string }    # role that approved (maker-checker)
       decision_note:     { type: string }
+      # Decision-provenance receipt — written on approval, binding the decision
+      # to the exact inputs it acted on (backend/services/reallocation.py).
+      proposal_content_hash:    { type: string }   # sha256 of the proposal's core fields
+      engine_thresholds_digest: { type: string }   # sha256 of the engine thresholds
+      dataset_fingerprint:      { type: string }   # sha256 of the dataset snapshot
+      receipt_hash:             { type: string }   # sha256 over the three above + year
+
+  # ─── Governance domain ───────────────────────────────────────────────────
+
+  DecisionLedgerEntry:
+    description: >
+      One append-only entry in the hash-chained, tamper-evident audit ledger.
+      Each entry commits to the entire history before it via
+      entry_hash = sha256(prev_hash + canonical(entry)); altering any past entry
+      breaks every link after it. The receipt_hash of an approval is folded into
+      the entry's detail, so decision provenance inherits the chain's integrity.
+      In Foundry this is an append-only ledger dataset whose transaction
+      provenance gives the same guarantee (backend/services/reallocation.py).
+    backingDataset: decision_ledger        # action-backed, append-only
+    primaryKey: entry_hash
+    titleProperty: action
+    properties:
+      entry_hash:   { type: string }       # sha256(prev_hash + canonical(entry))
+      prev_hash:    { type: string }       # entry_hash of the prior entry (genesis = 64 zeros)
+      timestamp:    { type: timestamp }
+      proposal_id:  { type: string }
+      action:       { type: string }       # proposed | approved | rejected
+      actor:        { type: string }
+      detail:       { type: string }       # includes the receipt_hash on approvals
 
   # ─── Geospatial intelligence domain (fused with the humanitarian ontology
   #     by the synthesizer Logic function — see foundry/aip/logic_functions.md) ───
@@ -232,15 +262,34 @@ actionTypes:
 
   decide-reallocation:
     description: >
-      Human-in-the-loop resolution of a pending proposal. This is the only
-      way a proposal changes status; Foundry's action log is the audit
-      trail (mirrored locally by backend/data/reallocation_state.json).
+      Human-in-the-loop resolution of a pending proposal. This is the only way a
+      proposal changes status, and it is human-only — the agent has no path to
+      it (foundry/aip/agent.md). On approval it writes a decision-provenance
+      receipt onto the proposal and appends a hash-chained DecisionLedgerEntry;
+      Foundry's action log + the append-only ledger dataset are the audit trail
+      (mirrored locally by backend/data/reallocation_state.json).
     parameters:
       proposal:  { type: objectReference, objectType: ReallocationProposal }
       decision:  { type: string, allowedValues: [approve, reject] }
+      role:      { type: string, allowedValues: [analyst, director], default: analyst }
       note:      { type: string, required: false }
     rules:
       - modifyObject: ReallocationProposal
-        sets: { status: $decision, decided_at: $now, decided_by: $user, decision_note: $note }
+        sets:
+          status: $decision
+          decided_at: $now
+          decided_by: $user
+          approved_role: $role
+          decision_note: $note
+          # provenance receipt (deterministic, re-derivable on read)
+          proposal_content_hash: $computed
+          engine_thresholds_digest: $computed
+          dataset_fingerprint: $computed
+          receipt_hash: $computed
+      - createObject: DecisionLedgerEntry   # append-only, chained to the prior entry
     submissionCriteria:
-      - proposal.status == "pending"   # decided proposals are immutable
+      # Maker-checker separation of duties (backend/services/policy.py):
+      - proposal.status == "pending"               # decided proposals are immutable
+      - $user != proposal.proposed_by              # the proposer may not approve
+      - amount_usd <= role.maxApprovalUsd          # within the approver's authority
+      - amount_usd <= 50_000_000 OR priorApprovers >= 1   # second signature above $50M

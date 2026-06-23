@@ -79,10 +79,36 @@ Pass each proposal's structured facts to the model
 and have it produce the 2-3 sentence `rationale`. Constrain it to the provided
 numbers — no outside knowledge, no new figures.
 
+## Derived Logic function: `equityLineage(year)`
+
+Decomposes the portfolio equity score into its per-crisis terms and **recomputes
+the published score from those parts** to prove it is reproducible, not asserted
+(`backend/services/reallocation.py::equity_lineage`). For each affected crisis it
+returns `severity`, `coverage_before`, `coverage_after`, the net funding delta,
+and the contribution `weightᵢ · (√coverage_afterᵢ − √coverage_beforeᵢ)` where
+`weightᵢ = severityᵢ / Σ severity`. `Σ contribution = equity_after − equity_before`,
+and `verified = (recomputed == published)`. Recipients show positive
+contributions, donors small negative ones — read-only, deterministic.
+
+## Logic function: `evaluateApprovalPolicy(proposal, actor, role)`
+
+The deterministic maker-checker gate the `decide-reallocation` Action evaluates
+before any approval commits (`backend/services/policy.py`). Returns a verdict
+with three checks: **separation of duties** (`actor != proposer`), **approval
+authority** (`amount_usd <= role.maxApprovalUsd`; analyst $50M, director $1B),
+and **dual control** (a second approver required above $50M). `permitted` is the
+conjunction; a failing check names the `denied_reason`. In Foundry these map to
+the Action's `submissionCriteria` + role-based permissions.
+
 ## Decision flow
 
 `decide-reallocation` (ontology Action) is the only way a proposal leaves
-`pending`. Submission criteria reject double-decisions; Foundry's action log
-is the audit trail. Wire both into Agent Studio per [`agent.md`](agent.md) so
-the agent can *propose* autonomously but *apply* only through the
-human-approval action.
+`pending`, and it is **human-only** — the agent has no path to it. On submit it
+runs `evaluateApprovalPolicy` (separation of duties, authority, dual control),
+then writes a decision-provenance receipt (`proposal_content_hash`,
+`engine_thresholds_digest`, `dataset_fingerprint`, `receipt_hash`) onto the
+proposal and appends a hash-chained `DecisionLedgerEntry`
+(`entry_hash = sha256(prev_hash + canonical(entry))`) — so the action log is
+both append-only and tamper-evident. Wire this into Agent Studio per
+[`agent.md`](agent.md) so the agent can *propose* autonomously but *apply* only
+through the governed, human-approval action.
