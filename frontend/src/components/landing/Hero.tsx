@@ -50,11 +50,8 @@ export default function Hero() {
 
             <div className="relative z-10 max-w-[1000px] mx-auto px-6 text-center">
                 {/* Eyebrow status line */}
-                <motion.div
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.7, ease: [0.25, 0.1, 0.25, 1] }}
-                    className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] mb-8 transition-colors duration-[600ms]"
+                <div
+                    className="hero-rise inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[3px] mb-8 transition-colors duration-[600ms]"
                     style={{
                         border: '1px solid var(--phase-border)',
                         background: 'color-mix(in srgb, var(--phase-accent) 7%, transparent)',
@@ -70,32 +67,23 @@ export default function Hero() {
                     >
                         Geospatial Intelligence Platform · Live
                     </span>
-                </motion.div>
+                </div>
 
-                <motion.h1
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, ease: [0.25, 0.1, 0.25, 1] }}
-                    className="heading-massive"
-                >
+                <h1 className="hero-rise heading-massive" style={{ animationDelay: '0.08s' }}>
                     The signals don&apos;t connect themselves.
-                </motion.h1>
+                </h1>
 
-                <motion.p
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, delay: 0.15, ease: [0.25, 0.1, 0.25, 1] }}
-                    className="mt-7 text-lg sm:text-xl max-w-[660px] mx-auto leading-relaxed phase-text-secondary"
+                <p
+                    className="hero-rise mt-7 text-lg sm:text-xl max-w-[660px] mx-auto leading-relaxed phase-text-secondary"
+                    style={{ animationDelay: '0.18s' }}
                 >
                     One operating picture fusing humanitarian crises, armed conflict,
                     and global trade — turned into governed, human-approved decisions.
-                </motion.p>
+                </p>
 
-                <motion.div
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, delay: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
-                    className="mt-9 flex items-center justify-center gap-3 flex-wrap"
+                <div
+                    className="hero-rise mt-9 flex items-center justify-center gap-3 flex-wrap"
+                    style={{ animationDelay: '0.3s' }}
                 >
                     <Link
                         href="/agent"
@@ -120,15 +108,13 @@ export default function Hero() {
                     >
                         Enter the Globe
                     </Link>
-                </motion.div>
+                </div>
             </div>
 
             {/* Operating-picture panel */}
-            <motion.div
-                initial={{ opacity: 0, y: 40 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1, delay: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
-                className="relative z-10 w-full max-w-[1080px] mx-auto px-6 mt-16 sm:mt-20"
+            <div
+                className="hero-rise relative z-10 w-full max-w-[1080px] mx-auto px-6 mt-16 sm:mt-20"
+                style={{ animationDelay: '0.42s' }}
             >
                 <div
                     className="rounded-[6px] overflow-hidden transition-colors duration-[600ms] shadow-[0_24px_80px_-20px_rgba(0,0,0,0.7)]"
@@ -261,7 +247,7 @@ export default function Hero() {
                         </div>
                     </div>
                 </div>
-            </motion.div>
+            </div>
         </section>
     );
 }
