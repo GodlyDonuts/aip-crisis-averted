@@ -15,11 +15,10 @@ to the landing page. Paths you'll touch: `/agent`, `/operations`, `/globe`,
 
 ## 0:00 – 0:20 · The thesis (20s)
 
-> "Every intelligence feed sees its own slice of the world. A humanitarian
-> feed sees Yemen as a crisis. A maritime feed sees Bab-el-Mandeb as a
-> shipping chokepoint. **Neither sees they're the same place.** I built this
-> on Palantir AIP: one ontology that fuses the domains, and an agent that
-> reasons over it and acts — under human control."
+> "To a humanitarian feed, Yemen is a famine. To a maritime feed, Bab-el-Mandeb
+> is a $1.4-trillion chokepoint. **They're the same coordinates — and nothing
+> in the stack sees that.** I built it on Palantir AIP: one ontology that fuses
+> the domains, and an agent that reasons over it and acts — under human control."
 
 Click **Open the Agent** (the hero's primary CTA — it lands directly on the
 agent console).
@@ -33,13 +32,15 @@ This is `/agent`: "Pablo, Crisis Funding Analyst." On the right is its
 **Object Query / Logic Function / Action**.
 
 Click the suggested mission **"Where is humanitarian funding most unfair in
-2024, and what would you do?"** Narrate the trace as it streams in:
+2024, and what would you do?"** The whole loop — plan, query, engine, proposal
+— resolves in under two seconds, fully offline. Say it out loud: **"no model is
+in the math."** Then narrate the trace as it streams in:
 
 - **Reasoning.** *"It plans: query the crises, run the engine, surface a
   governed action."*
 - **`searchCrises` — Object Query.** *"It doesn't retrieve text chunks. It
-  queries typed **Crisis objects** — 30 severe and underfunded — and shows me
-  the exact ones, with severity, coverage, and funding gap."*
+  queries typed **Crisis objects** — 30 severe and underfunded. Here's one:
+  Ethiopia, severity 4.3, 28% funded. Typed objects, not prose."*
 - **`proposeReallocations` — Logic Function.** *"Then it runs a deterministic
   AIP Logic function — not the model — that finds eight utility-positive
   transfers and lifts the portfolio equity score from 0.76 to 0.81."*
@@ -62,9 +63,10 @@ You're now on `/operations` — the same proposal the agent staged, waiting.
 > increase a severity-weighted equity score — by construction it can't make
 > things worse, which is exactly what lets a human sign off."
 
-**Approve** the proposal with a note. *"Immutable, audited, and — when the
-enrollment is connected — committed straight to a Foundry dataset as a
-transaction. That boundary, agent proposes / human approves, is the whole
+**Approve** the proposal — add a note, then **Confirm approve** (it's a
+deliberate two-step). *"The agent staged this; only this click commits it.
+Immutable and audited — and in a Foundry enrollment, one transaction against
+the dataset. That boundary — agent proposes, human approves — is the whole
 point of governed AI."*
 
 ---
@@ -86,8 +88,10 @@ rendered."*
   lanes that need it — one click to simulate closing it. This is the live
   picture: the 2026 Iran war pushed Hormuz to a near-closure, and the fusion
   reads it straight off the conflict layer."*
-- **Navigate.** Press `/`, type **Sudan**, Enter. Then the **Threat Index**
-  view-mode — *"the same globe, painted by the fused Composite Threat Index."*
+- **Navigate** *(if time)*. Press `/`, type **Sudan**, Enter. Then the **Threat
+  Index** view-mode — *"the same globe, painted by the fused Composite Threat
+  Index."* (Tight on time? Skip straight to Synthesis — Hormuz is the beat that
+  has to land here.)
 
 ---
 
@@ -127,15 +131,17 @@ Bab-el-Mandeb."*
 ### Backup one-liners
 
 - **"Is the data real?"** — ACAPS severity, OCHA funding flows, HDX, World
-  Bank, Wikimedia attention; the maritime layer is curated public reference
+  Bank, Wikipedia attention; the maritime layer is curated public reference
   (EIA / UNCTAD / Lloyd's-class).
 - **"Does it need credentials / does the agent use an LLM?"** — No. The agent
   runs fully offline: a deterministic planner routes the tools, the tools run
   against the local ontology mirror, and an LLM (if a key is set) only
   rewrites the prose. Databricks / OpenRouter / Foundry are optional layers.
-- **"Prove the numbers."** — `cd backend && python3 -m pytest -q` → 39 tests,
-  including that the agent never reports a number without a tool call and that
-  it can propose but never execute the money-moving Action.
+- **"Prove the numbers."** — `cd backend && python3 -m pytest -q` → 59 tests,
+  including that the agent never reports a number without a tool call, that it
+  can propose but never execute the money-moving Action, that the decision
+  ledger detects a one-byte tamper at its exact entry, and that the proposer is
+  barred from approving its own transfer.
 - **"Show me the AIP spec."** — `foundry/aip/agent.md` (the agent),
   `foundry/aip/logic_functions.md` (the Logic function), `foundry/ontology/
   ontology.yml` (the object types + Actions). The running app mirrors them.
